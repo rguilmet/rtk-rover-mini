@@ -2,6 +2,16 @@
 
 All notable changes to `RTK_Rover_Mini` are documented in this file.
 
+## [v0.1.1] - 2026-12-28
+### Changed & Added
+- **Eliminated External Power Switch via Schematic-Verified `2.8B` Power Path (`docs/schematics/system_wiring_schematics.md`, `v0.5.0`):**
+  - Verified `ESP32-S3-LCD-2.8B_Schematic.pdf`: onboard `SW1` gates `Q2` (`DMP2066LSN`, `2.5 A`) -> `Q1` (`AO3401`, `4 A`) / `D1` (`MBR230LSFT1G`, `2 A`) -> switched **`J7 Pin 3 (VCC)`**.
+  - Updated wiring to plug the `3000 mAh` LiPo directly into **`J2` (`MX1.25-2P BAT`, zero splicing)** and tap **`TPS63020 VIN` from `J7-3 (VCC)`** (explicit warning against unswitched `J7-4 BAT` and `J7-1/2 USB_5V`). Only `5` plug-in wires on `J7`.
+- **5-Piece Modular Stacked Enclosure & Caliper-Locked Datums (`docs/mechanical/concept_layout.md`, `v0.5.0`):**
+  - Refined Concept 3 into `5` pieces: `Waveshare_Top_Box` (zero-pressure under-screen lip w/ `0.4 mm` clearance for `2-3 mm` glass-to-PCBA variance), `Mid_Electronics_Box`, `Battery_Ring` (`BR` Ruthex `M2` insert), interchangeable `Battery_Back_Cover` (`Flat` / `1/4"-20` + anti-rotation / `Belt clip`), and `Side_Actuators`.
+  - Locked exact user caliper datums (`40.9 x 59.7 mm` `M2` posts, `J7`/`J9`/`J2` left side, `RESET`/`BOOT`/`MicroSD`/`SW1` right wall, `11.27 mm` measured `2.8B` stack) and fastener plan (`3 x M2x30` stack screws + `1 x M2` CSK up at `BR` + `1 x M2x6` `BR` cover screw).
+  - Updated `scripts/generate_concept_diagrams.py` (`v0.5.0`) and regenerated `wiring_diagram_28b_current.{png,svg}` and `mechanical_layout_28b_concept3.{png,svg}`.
+
 ## [v0.1.0] - 2026-12-28
 ### Added
 - **Initial Repository Scaffold (`eng-project-bootstrap`):**

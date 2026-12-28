@@ -1,6 +1,6 @@
-# RTK_Rover_Mini (`v0.1.0`)
+# RTK_Rover_Mini (`v0.1.1`)
 
-![Version](https://img.shields.io/badge/Version-v0.1.0-blue.svg)
+![Version](https://img.shields.io/badge/Version-v0.1.1-blue.svg)
 ![Hardware](https://img.shields.io/badge/Hardware-Waveshare%20ESP32--S3--Touch--LCD--2.8B-0284c7.svg)
 ![GNSS](https://img.shields.io/badge/GNSS-MJRTK--UM980-0d9488.svg)
 ![Core](https://img.shields.io/badge/Field__Instrument__Core-%3E%3Dv1.4.0-10b981.svg)
@@ -12,22 +12,22 @@ Designed to augment standalone phone GNSS with centimeter-level RTK positioning,
 
 ---
 
-## Hardware Baseline (`v0.1.0` Design Phase)
+## Hardware Baseline (`v0.1.1` Design Phase)
 
 | Subsystem | Component | Key Specs / Notes |
 | :--- | :--- | :--- |
-| **Display & MCU** | Waveshare `ESP32-S3-Touch-LCD-2.8B` | `ESP32-S3R8` (`8 MB` PSRAM, `16 MB` Flash), `480x640` `ST7701S` + `GT911`, `QMI8658C`, `PCF85063ATL`, `EXIO8` buzzer, `1-bit SD_MMC`, `ETA6098` charger, `IO4 BAT_ADC` (`3.0x`). Measured `11.27 mm` (`9.57` body + `1.70` glass). Native preset: `Field_Instrument_Core/src/boards/waveshare_s3_28b.h`. |
+| **Display & MCU** | Waveshare `ESP32-S3-Touch-LCD-2.8B` | `ESP32-S3R8` (`8 MB` PSRAM, `16 MB` Flash), `480x640` `ST7701S` + `GT911`, `QMI8658C`, `PCF85063ATL`, `EXIO8` buzzer, `1-bit SD_MMC`, `ETA6098` charger, onboard `SW1` power-path (`Q2`/`Q1`/`D1` -> `J7-3 VCC`), `IO4 BAT_ADC` (`3.0x`). Measured `11.27 mm` (`9.57` body + `1.70` glass), `40.9 x 59.7 mm` `M2` posts. Native preset: `Field_Instrument_Core/src/boards/waveshare_s3_28b.h`. |
 | **GNSS Receiver** | `MJRTK-UM980` (heatsink case) | Multi-band all-constellation single-antenna RTK (`28 x 48 x 10 mm`, `4 x M2` mounts, `10.0 mm` rigid `2x6` header, `USB-C` flush bottom wall, `3.3-5V VCC`). |
 | **Antenna** | `Slinkdsco` Active Helix Antenna | `L1/L2/L5` multi-band `50 Ohm SMA-F`, included **`75 mm`** `IPEX`-to-`SMA` coax (`~65 mm` straight run to top-center crown). |
-| **Regulator** | TI `TPS63020` Buck-Boost Module | Fixed solder-jumper **`4V2`** (`+4.20V`, unsolder factory `5V` bridge first), `PS -> GND` forced `2.4 MHz` PWM, `EN <- 2.8B 3V3` w/ `100 kOhm` pull-down. |
-| **Power & RTC** | `3000 mAh` 1S Protected LiPo + `CR2032` | `36 x 66 x 11 mm` pouch (`PCM` mandatory, inline slide switch) + `CR2032` `3V` coin cell (`SH1.0-2P RTC_BAT`). Est. **`~6.0-6.4 hrs`** typical / **`~7.4-7.8 hrs`** w/ 30s LCD auto-dim. |
+| **Regulator** | TI `TPS63020` Buck-Boost Module | Fixed solder-jumper **`4V2`** (`+4.20V`, unsolder factory `5V` bridge first), `PS -> GND` forced `2.4 MHz` PWM, `VIN <- J7-3 VCC`, `EN <- J7-21 3V3` w/ `100 kOhm` pull-down. |
+| **Power & RTC** | `3000 mAh` 1S Protected LiPo + `CR2032` | `36 x 66 x 11 mm` pouch plugged directly into **`J2` (`MX1.25-2P`)** -- **no external power switch** -- plus `CR2032` `3V` coin cell (`J9 SH1.0-2P`). Est. **`~6.0-6.4 hrs`** typical / **`~7.4-7.8 hrs`** w/ 30s LCD auto-dim. |
 
 ---
 
 ## Documentation & Design Artifacts
 
-- **System Wiring & Pin Map (`v0.4.0`):** [`docs/schematics/system_wiring_schematics.md`](docs/schematics/system_wiring_schematics.md) ([PNG](docs/schematics/wiring_diagram_28b_current.png) | [SVG](docs/schematics/wiring_diagram_28b_current.svg))
-- **Concept 3 Mechanical Layout (`60.0 x 84.0 x 39.5 mm`):** [`docs/mechanical/concept_layout.md`](docs/mechanical/concept_layout.md) ([PNG](docs/mechanical/mechanical_layout_28b_concept3.png) | [SVG](docs/mechanical/mechanical_layout_28b_concept3.svg))
+- **System Wiring & Pin Map (`v0.5.0`):** [`docs/schematics/system_wiring_schematics.md`](docs/schematics/system_wiring_schematics.md) ([PNG](docs/schematics/wiring_diagram_28b_current.png) | [SVG](docs/schematics/wiring_diagram_28b_current.svg))
+- **Concept 3 5-Piece Mechanical Layout (`60.0 x 84.0 x 39.5 mm`):** [`docs/mechanical/concept_layout.md`](docs/mechanical/concept_layout.md) ([PNG](docs/mechanical/mechanical_layout_28b_concept3.png) | [SVG](docs/mechanical/mechanical_layout_28b_concept3.svg))
 - **Archived Concept Iterations:** [`docs/mechanical/archive/README.md`](docs/mechanical/archive/README.md) (`1.47"` pod -> `2.8B` Flat 2-Deck -> `2.8B` Narrow 3-Deck)
 - **Sample Config:** [`examples/settings.sample.json`](examples/settings.sample.json)
 - **Diagram Generator:** [`scripts/generate_concept_diagrams.py`](scripts/generate_concept_diagrams.py)
@@ -51,9 +51,8 @@ python scripts/generate_concept_diagrams.py
 
 ## Planned Next Milestones
 
-1. Complete caliper measurements on the physical `2.8B` (`M2` corner pitch, `24-pin` header XY, `BOOT`/`RESET`/`MicroSD` cutouts) and decide rear mount option.
-2. Build parametric CadQuery `STEP`/`STL` 3-deck enclosure under `docs/mechanical/cad/`.
-3. Scaffold minimal single-antenna `UM980` + `FICP v1.0.0` BLE firmware on `Field_Instrument_Core` (`waveshare_s3_28b.h`) with 1-screen status UI and `30 s` backlight auto-dim.
+1. Build parametric CadQuery `STEP`/`STL` 5-piece stacked enclosure under `docs/mechanical/cad/` using the locked caliper datums in [`docs/mechanical/concept_layout.md`](docs/mechanical/concept_layout.md).
+2. Scaffold minimal single-antenna `UM980` + `FICP v1.0.0` BLE firmware on `Field_Instrument_Core` (`waveshare_s3_28b.h`) with 1-screen status UI and `30 s` backlight auto-dim.
 
 ---
 
