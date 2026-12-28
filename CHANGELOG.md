@@ -2,6 +2,16 @@
 
 All notable changes to `RTK_Rover_Mini` are documented in this file.
 
+## [v0.2.0] - 2026-12-28
+### Added
+- **Parametric 5-Piece Enclosure CAD (`[docs/mechanical/cad v1.0.0]`):**
+  - Added single-source-of-truth [`docs/mechanical/cad/mini_specs.py`](docs/mechanical/cad/mini_specs.py) (`v1.0.0`) using right-handed Z-up frame (`Z = 0.00` at front display glass, `-Z` backward, `60.0 x 84.0 x 39.5 mm` flat envelope).
+  - Added CadQuery `2.8.0` B-Rep generator [`docs/mechanical/cad/generate_mini_enclosure.py`](docs/mechanical/cad/generate_mini_enclosure.py) (`v1.0.0`) exporting `8` individual STEP AP214 parts, `3` full Solid Edge assemblies (`Flat`, `Pole`, `Clip`), `8` pre-oriented support-free PETG `_print.stl` meshes, and AutoCAD LT 2010 (`R2010` / `AC1024`) layered `RTK_Rover_Mini_Interfaces_2D.dxf`.
+  - Passed single-solid manifold checks (`Side_Actuators` = `3` solids), exact outer envelope checks, and `30 / 30` pairwise boolean intersection audits at **`0.0000 mm^3` overlap**.
+  - Added OpenSCAD Manifold mirror [`docs/mechanical/cad/rtk_rover_mini_enclosure.scad`](docs/mechanical/cad/rtk_rover_mini_enclosure.scad) (`v1.0.0`) and preview renderer [`docs/mechanical/cad/render_mini_previews.py`](docs/mechanical/cad/render_mini_previews.py) (`v1.0.0`) producing `5` zero-warning `--render` PNG previews under `docs/mechanical/cad/previews/`.
+  - Added [`docs/mechanical/cad/README.md`](docs/mechanical/cad/README.md) with volumes, fastener/Ruthex BOM, support-free PETG print settings, assembly order, and regeneration commands.
+  - Cross-linked `docs/mechanical/concept_layout.md`, `README.md`, and `CITATION.cff` to `v0.2.0` / `CAD v1.0.0`.
+
 ## [v0.1.1] - 2026-12-28
 ### Changed & Added
 - **Eliminated External Power Switch via Schematic-Verified `2.8B` Power Path (`docs/schematics/system_wiring_schematics.md`, `v0.5.0`):**

@@ -1,0 +1,1338 @@
+"""Generate parametric 3D STEP/STL CAD models and 2D DXF drawings for RTK_Rover_Mini.
+
+5-Piece Modular Support-Free PETG Enclosure (60.0 x 84.0 x 39.5 mm flat envelope):
+  1. Waveshare_Top_Box      : Flush 2.8B drop-in bezel, zero-pressure under-screen lip
+                              (0.45 mm air gap), NO full floor, 4 corner ledges w/
+                              brass-post capture collars, BR M2 flat-head CSK, right-wall
+                              RESET/BOOT/MicroSD+scoop/SW1 cutouts, bottom 2.8B USB-C.
+  2. Mid_Electronics_Box    : 2.0 mm spine housing MJRTK-UM980 (flush bottom USB-C cutout,
+                              4x M2 CSK floor mounts, locating rails clear of IPEX),
+                              TPS63020 elevated cradle, CR2032 C-clip cradle, BAT_SLOT,
+                              top-center SMA-F bulkhead w/ +Z anti-rotation D-flat.
+  3. Battery_Ring           : 11.5 mm perimeter ring for 3000 mAh 1S LiPo (36.4x66.5 bay),
+                              D-profile TL/TR bores, BL bore, BR M2 Ruthex insert pocket.
+  4. Battery_Back_Cover_*   : Interchangeable Flat, Pole (1/4"-20 Ruthex + anti-rotation),
+                              and Clip (2x M2 Ruthex spine + separate Belt_Clip_Arm).
+  5. Side_Actuators         : Captive RESET plunger, BOOT plunger, SW1 slide shuttle.
+"""
+
+import math
+import os
+from pathlib import Path
+
+import cadquery as cq
+import ezdxf
+
+import mini_specs as S
+
+__filename__ = os.path.basename(__file__)
+__version__ = "v1.0.0"
+
+CAD_DIR = Path(__file__).resolve().parent
+STEP_DIR = CAD_DIR / "step"
+STL_DIR = CAD_DIR / "stl"
+DXF_DIR = CAD_DIR / "dxf"
+
+
+# ==============================================================================
+# Primitive & Support-Free Feature Helpers
+# ==============================================================================
+def make_rounded_box(width: float, height: float, depth: float, radius: float,
+                     cx: float = 0.0, cy: float = 0.0, z_min: float = 0.0) -> cq.Workplane:
+    """Create a vertical rounded-rectangle prism spanning [z_min, z_min + depth]."""
+    wp = (
+        cq.Workplane("XY")
+        .workplane(offset=z_min)
+        .center(cx, cy)
+        .rect(width, height)
+        .extrude(depth)
+    )
+    if radius > 0.05:
+        wp = wp.edges("|Z").fillet(min(radius, min(width, height) / 2.0 - 0.05))
+    return wp
+
+
+def make_stadium_slot(cx: float, cy: float, width: float, height: float,
+                      z_min: float, depth: float) -> cq.Workplane:
+    """Create a vertical stadium/rounded-slot prism spanning [z_min, z_min + depth]."""
+    r = min(width, height) / 2.0 - 0.05
+    return make_rounded_box(width, height, depth, radius=max(0.2, r), cx=cx, cy=cy, z_min=z_min)
+
+
+def make_csk_cone_through(cx: float, cy: float, z_min: float, plate_thk: float,
+                          hole_d: float, head_d: float,
+                          cone_at_z_min: bool = True) -> cq.Workplane:
+    """Create a 45-degree conical countersunk hole cutter (support-free FDM)."""
+    cyl = (
+        cq.Workplane("XY")
+        .workplane(offset=z_min - 0.5)
+        .center(cx, cy)
+        .circle(hole_d / 2.0)
+        .extrude(plate_thk + 1.0)
+    )
+    cone_h = max(0.35, (head_d - hole_d) / 2.0)
+    if cone_at_z_min:
+        cone = (
+            cq.Workplane("XY")
+            .workplane(offset=z_min - 0.05)
+            .center(cx, cy)
+            .circle(head_d / 2.0 + 0.05)
+            .workplane(offset=cone_h + 0.05)
+            .circle(hole_d / 2.0)
+            .loft(combine=True)
+        )
+    else:
+        z_top = z_min + plate_thk
+        cone = (
+            cq.Workplane("XY")
+            .workplane(offset=z_top + 0.05)
+            .center(cx, cy)
+            .circle(head_d / 2.0 + 0.05)
+            .workplane(offset=-(cone_h + 0.05))
+            .circle(hole_d / 2.0)
+            .loft(combine=True)
+        )
+    return cyl.union(cone)
+
+
+def make_teardrop_x_bore(x_start: float, x_len: float, cy: float, z_ctr: float,
+                         dia: float, peak_at_plus_z: bool = False) -> cq.Workplane:
+    """Create a horizontal X-axis circular bore with 45-deg teardrop roof gable.
+
+    peak_at_plus_z=False points the roof toward -Z_asm (UP when printing face-down).
+    """
+    r = dia / 2.0
+    sign = 1.0 if peak_at_plus_z else -1.0
+    bore = (
+        cq.Workplane("YZ")
+        .workplane(offset=x_start)
+        .center(cy, z_ctr)
+        .circle(r)
+        .extrude(x_len)
+    )
+    d = r / math.sqrt(2.0)
+    tip = r * math.sqrt(2.0)
+    pts = [
+        (cy - d, z_ctr + sign * d),
+        (cy, z_ctr + sign * tip),
+        (cy + d, z_ctr + sign * d),
+    ]
+    peak = (
+        cq.Workplane("YZ")
+        .workplane(offset=x_start)
+        .polyline(pts)
+        .close()
+        .extrude(x_len)
+    )
+    return bore.union(peak)
+
+
+def make_gabled_x_slot(x_start: float, x_len: float, cy: float, w_y: float,
+                       z_ctr: float, h_z: float, peak_at_plus_z: bool = False) -> cq.Workplane:
+    """Create a horizontal X-axis rectangular slot with 45-deg roof bevels."""
+    sign = 1.0 if peak_at_plus_z else -1.0
+    hy = w_y / 2.0
+    hz = h_z / 2.0
+    # Chamfer top corners at 45 deg for support-free bridging
+    cham = min(0.85, hy * 0.45, hz * 0.65)
+    if sign > 0:
+        pts = [
+            (cy - hy, z_ctr - hz),
+            (cy + hy, z_ctr - hz),
+            (cy + hy, z_ctr + hz - cham),
+            (cy + hy - cham, z_ctr + hz),
+            (cy - hy + cham, z_ctr + hz),
+            (cy - hy, z_ctr + hz - cham),
+        ]
+    else:
+        pts = [
+            (cy - hy, z_ctr + hz),
+            (cy + hy, z_ctr + hz),
+            (cy + hy, z_ctr - hz + cham),
+            (cy + hy - cham, z_ctr - hz),
+            (cy - hy + cham, z_ctr - hz),
+            (cy - hy, z_ctr - hz + cham),
+        ]
+    return (
+        cq.Workplane("YZ")
+        .workplane(offset=x_start)
+        .polyline(pts)
+        .close()
+        .extrude(x_len)
+    )
+
+
+def make_gabled_y_slot(cx: float, w_x: float, y_start: float, y_len: float,
+                       z_ctr: float, h_z: float, peak_at_plus_z: bool = False) -> cq.Workplane:
+    """Create a horizontal Y-axis rectangular slot with 45-deg roof chamfers."""
+    sign = 1.0 if peak_at_plus_z else -1.0
+    hx = w_x / 2.0
+    hz = h_z / 2.0
+    cham = min(1.0, hx * 0.4, hz * 0.5)
+    if sign > 0:
+        pts = [
+            (cx - hx, z_ctr - hz),
+            (cx + hx, z_ctr - hz),
+            (cx + hx, z_ctr + hz - cham),
+            (cx + hx - cham, z_ctr + hz),
+            (cx - hx + cham, z_ctr + hz),
+            (cx - hx, z_ctr + hz - cham),
+        ]
+    else:
+        pts = [
+            (cx - hx, z_ctr + hz),
+            (cx + hx, z_ctr + hz),
+            (cx + hx, z_ctr - hz + cham),
+            (cx + hx - cham, z_ctr - hz),
+            (cx - hx + cham, z_ctr - hz),
+            (cx - hx, z_ctr - hz + cham),
+        ]
+    return (
+        cq.Workplane("XZ")
+        .workplane(offset=-y_start)
+        .polyline(pts)
+        .close()
+        .extrude(-y_len)
+    )
+
+
+def make_sma_dflat_y_bore(cx: float, y_start: float, y_len: float, z_ctr: float,
+                          dia: float, flat_dist: float,
+                          flat_at_plus_z: bool = True) -> cq.Workplane:
+    """Create a Y-axis circular bore truncated by an anti-rotation D-flat.
+
+    flat_at_plus_z=True places the flat at +Z_asm (support-free back-down print).
+    """
+    r = dia / 2.0
+    sign = 1.0 if flat_at_plus_z else -1.0
+    bore = (
+        cq.Workplane("XZ")
+        .workplane(offset=-y_start)
+        .center(cx, z_ctr)
+        .circle(r)
+        .extrude(y_len)
+    )
+    # Keep material outside flat_dist from opposite side of circle:
+    # chord offset from center = flat_dist - r
+    flat_offset = flat_dist - r
+    if flat_at_plus_z:
+        z_cut = z_ctr + flat_offset
+        cut_box = (
+            cq.Workplane("XZ")
+            .workplane(offset=-y_start - 0.1)
+            .center(cx, z_cut + r)
+            .rect(dia + 2.0, 2.0 * r)
+            .extrude(y_len + 0.2)
+        )
+    else:
+        z_cut = z_ctr - flat_offset
+        cut_box = (
+            cq.Workplane("XZ")
+            .workplane(offset=-y_start - 0.1)
+            .center(cx, z_cut - r)
+            .rect(dia + 2.0, 2.0 * r)
+            .extrude(y_len + 0.2)
+        )
+    return bore.cut(cut_box)
+
+
+def _tab_specs_12() -> list[tuple[float, float, float, float]]:
+    """Alignment tabs (cx, cy, wx, wy) on Piece 2 top mating into Piece 1 bottom."""
+    x_tab = S.CASE_W / 2.0 - S.TAB_INSET_FROM_OUTER - S.TAB_THK / 2.0  # 28.60
+    y_bot = S.TAB_INSET_FROM_OUTER + S.TAB_THK / 2.0                   # 1.40
+    y_top = S.CASE_H - S.TAB_INSET_FROM_OUTER - S.TAB_THK / 2.0        # 82.60
+    return [
+        (-x_tab, 42.00, S.TAB_THK, 40.00),   # Left wall
+        (+x_tab, 69.25, S.TAB_THK,  9.50),   # Right wall upper (clear of RESET)
+        (+x_tab, 10.00, S.TAB_THK, 10.00),   # Right wall lower (clear of SW1)
+        (-14.50, y_top, 11.00, S.TAB_THK),   # Top wall left of SMA
+        (+14.50, y_top, 11.00, S.TAB_THK),   # Top wall right of SMA
+        (-13.00, y_bot, 14.00, S.TAB_THK),   # Bottom wall left of UM980
+    ]
+
+
+def _tab_specs_23() -> list[tuple[float, float, float, float]]:
+    """Alignment tabs (cx, cy, wx, wy) on Piece 3 top mating into Piece 2 bottom."""
+    x_tab = S.CASE_W / 2.0 - S.TAB_INSET_FROM_OUTER - S.TAB_THK / 2.0  # 28.60
+    y_bot = S.TAB_INSET_FROM_OUTER + S.TAB_THK / 2.0                   # 1.40
+    y_top = S.CASE_H - S.TAB_INSET_FROM_OUTER - S.TAB_THK / 2.0        # 82.60
+    return [
+        (-x_tab, 42.00, S.TAB_THK, 38.00),   # Left wall
+        (+x_tab, 42.00, S.TAB_THK, 38.00),   # Right wall
+        (  0.00, y_top, 26.00, S.TAB_THK),   # Top wall
+        (  0.00, y_bot, 26.00, S.TAB_THK),   # Bottom wall
+    ]
+
+
+# ==============================================================================
+# Piece 1: Waveshare_Top_Box (Z = 0.00 .. -13.00, prints face-down on Z = 0.00)
+# ==============================================================================
+def build_waveshare_top_box() -> cq.Workplane:
+    h_box = abs(S.Z_SPLIT_12)  # 13.00
+    body = make_rounded_box(S.CASE_W, S.CASE_H, h_box, S.CORNER_R,
+                            cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_12)
+
+    # Outer front edge micro-chamfer for clean hand feel (0.4 mm)
+    body = body.faces(">Z").edges().chamfer(0.40)
+
+    # 1. Glass drop-in pocket (Z = 0.00 .. -2.15, leaves 0.45 mm air gap under glass)
+    glass_pocket = make_rounded_box(
+        S.WS_GLASS_POCKET_W, S.WS_GLASS_POCKET_H, abs(S.Z_LIP_TOP) + 0.5,
+        S.WS_GLASS_R + 0.2, cx=S.WS_CX, cy=S.WS_CY, z_min=S.Z_LIP_TOP,
+    )
+    body = body.cut(glass_pocket)
+
+    # 2. 45-deg corbelled zero-pressure under-screen lip (Z = -2.15 .. -3.85)
+    #    Loft narrows from glass pocket (53.50 x 71.90) down to lip opening (50.10 x 68.50).
+    #    In face-down print orientation (-Z UP), narrowing upward is a 45-deg support-free corbel.
+    corbel = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_LIP_TOP)
+        .center(S.WS_CX, S.WS_CY)
+        .rect(S.WS_GLASS_POCKET_W, S.WS_GLASS_POCKET_H)
+        .workplane(offset=-S.Z_LIP_CORBEL_H)
+        .rect(S.WS_LIP_OPEN_W, S.WS_LIP_OPEN_H)
+        .loft(combine=True)
+    )
+    body = body.cut(corbel)
+
+    # 3. Lip throat (Z = -3.85 .. -4.25, 50.10 x 68.50)
+    throat = make_rounded_box(
+        S.WS_LIP_OPEN_W, S.WS_LIP_OPEN_H, S.Z_LIP_THROAT_TOP - S.Z_LIP_THROAT_BOT + 0.05,
+        radius=1.2, cx=S.WS_CX, cy=S.WS_CY, z_min=S.Z_LIP_THROAT_BOT,
+    )
+    body = body.cut(throat)
+
+    # 4. Main open interior cavity (Z = -4.25 .. -13.00, NO full floor!)
+    cav_r = max(0.5, S.CORNER_R - S.WALL_SIDE)
+    cavity = make_rounded_box(
+        S.CAVITY_W, S.CAVITY_H, abs(S.Z_SPLIT_12 - S.Z_LIP_THROAT_BOT) + 0.5,
+        radius=cav_r, cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_12 - 0.5,
+    )
+    body = body.cut(cavity)
+
+    # 5. Four corner standoff landing ledges (Z = -11.27 .. -13.00, 1.73 mm thick)
+    #    Each bridges cleanly from the perimeter walls to capture the Dia 4.00 mm brass post.
+    shelf_thk = S.Z_WS_POST_BOT - S.Z_SPLIT_12  # 1.73
+    for px, py in S.M2_POSTS_ALL:
+        sx = 1.0 if px > 0 else -1.0
+        sy = 1.0 if py > S.WS_CY else -1.0
+        # Rectangular pad from post center out past inner wall to fuse cleanly
+        x_in = px - sx * 3.60
+        x_out = sx * (S.X_IN + 0.60)
+        y_in = py - sy * 3.60
+        y_out = S.Y_IN_MAX + 0.60 if sy > 0 else S.Y_IN_MIN - 0.60
+        ledge = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_12)
+            .center((x_in + x_out) / 2.0, (y_in + y_out) / 2.0)
+            .rect(abs(x_out - x_in), abs(y_out - y_in))
+            .extrude(shelf_thk)
+        )
+        # Round the interior corner of the ledge softly with a cylindrical boss
+        boss = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_12)
+            .center(px, py)
+            .circle(3.80)
+            .extrude(shelf_thk)
+        )
+        # Brass-post capture collar rising +Z above shelf (Z = -11.27 .. -10.37)
+        collar = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_WS_POST_BOT)
+            .center(px, py)
+            .circle(S.WS_POST_COLLAR_OD / 2.0)
+            .extrude(S.WS_POST_COLLAR_H)
+        )
+        body = body.union(ledge).union(boss).union(collar)
+
+    # Re-trim any ledge overhang outside outer perimeter just in case
+    outer_clip = make_rounded_box(S.CASE_W, S.CASE_H, h_box + 2.0, S.CORNER_R,
+                                  cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_12 - 1.0)
+    body = body.intersect(outer_clip)
+
+    # Cut post-collar ID bores (Dia 4.40 mm for Dia 4.00 mm brass posts)
+    for px, py in S.M2_POSTS_ALL:
+        id_bore = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_WS_POST_BOT - 0.05)
+            .center(px, py)
+            .circle(S.WS_POST_COLLAR_ID / 2.0)
+            .extrude(S.WS_POST_COLLAR_H + 0.50)
+        )
+        body = body.cut(id_bore)
+
+    # Cut fastener holes in corner ledges:
+    #   TL, TR, BL: plain Dia 2.30 mm M2 through-holes
+    #   BR: 45-deg flat-head M2 CSK from Z = -13.00 upward (support-free in face-down print)
+    for px, py in S.M2_POSTS_STACK:
+        hole = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_12 - 0.5)
+            .center(px, py)
+            .circle(S.HOLE_CLEAR_M2 / 2.0)
+            .extrude(shelf_thk + 1.5)
+        )
+        body = body.cut(hole)
+
+    bx, by = S.M2_POST_BR
+    body = body.cut(
+        make_csk_cone_through(bx, by, S.Z_SPLIT_12, shelf_thk,
+                              S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D, cone_at_z_min=True)
+    )
+
+    # 6. Right-wall cutouts (+X; peak_at_plus_z=False for face-down print!)
+    #    RESET & BOOT circular button bores
+    body = body.cut(make_teardrop_x_bore(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
+                                         S.WS_RESET_Y, S.WS_BTN_Z_CTR,
+                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=False))
+    body = body.cut(make_teardrop_x_bore(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
+                                         S.WS_BOOT_Y, S.WS_BTN_Z_CTR,
+                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=False))
+
+    #    MicroSD slot: cut cleanly through wall AND right-side under-screen lip
+    sd_cy = (S.WS_SD_Y0 + S.WS_SD_Y1) / 2.0
+    sd_wy = S.WS_SD_Y1 - S.WS_SD_Y0
+    body = body.cut(make_gabled_x_slot(S.WS_PCBA_W / 2.0 + 0.5, S.CASE_W / 2.0 - S.WS_PCBA_W / 2.0 + 0.5,
+                                       sd_cy, sd_wy, S.WS_SD_Z_CTR, S.WS_SD_H,
+                                       peak_at_plus_z=False))
+    #    Outer MicroSD fingernail scoop on +X wall
+    sd_scoop = (
+        cq.Workplane("YZ")
+        .workplane(offset=S.CASE_W / 2.0 - 0.85)
+        .center(sd_cy, S.WS_SD_Z_CTR)
+        .ellipse(sd_wy / 2.0 - 0.5, 2.30)
+        .extrude(1.50)
+    )
+    body = body.cut(sd_scoop)
+
+    #    Onboard SW1 slide switch slot
+    body = body.cut(make_gabled_x_slot(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
+                                       S.WS_SW1_Y_CTR, S.WS_SW1_SLOT_W,
+                                       S.WS_SW1_Z_CTR, S.WS_SW1_SLOT_H,
+                                       peak_at_plus_z=False))
+
+    # 7. Bottom-wall 2.8B USB-C cutout (-Y; peak_at_plus_z=False for face-down print!)
+    body = body.cut(make_gabled_y_slot(S.WS_USBC_X, S.WS_USBC_W,
+                                       -0.5, S.WALL_BOT + 1.5,
+                                       S.WS_USBC_Z_CTR, S.WS_USBC_H,
+                                       peak_at_plus_z=False))
+
+    # 8. Inter-deck alignment step recesses on Z = -13.00 (receiving Piece 2 upward tabs)
+    for cx, cy, wx, wy in _tab_specs_12():
+        rec = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_12 - 0.05)
+            .center(cx, cy)
+            .rect(wx + 2.0 * S.TAB_CLEAR, wy + 2.0 * S.TAB_CLEAR)
+            .extrude(S.TAB_RECESS_DEPTH + 0.05)
+        )
+        body = body.cut(rec)
+
+    return body
+
+
+# ==============================================================================
+# Piece 2: Mid_Electronics_Box (Z = -13.00 .. -25.50, prints back-down)
+# ==============================================================================
+def build_mid_electronics_box() -> cq.Workplane:
+    h_box = S.Z_SPLIT_12 - S.Z_SPLIT_23  # 12.50
+    body = make_rounded_box(S.CASE_W, S.CASE_H, h_box, S.CORNER_R,
+                            cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_23)
+
+    # Cut open electronics bay (Z = -23.50 .. -13.00), leaving 2.00 mm solid floor
+    cav_r = max(0.5, S.CORNER_R - S.WALL_SIDE)
+    cavity = make_rounded_box(
+        S.CAVITY_W, S.CAVITY_H, S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP + 0.5,
+        radius=cav_r, cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_MID_FLOOR_TOP,
+    )
+    body = body.cut(cavity)
+
+    # 1. Local thickened top-center SMA-F bulkhead pad (X = -7..+7, Y = 80.5..84.0)
+    sma_pad = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_MID_FLOOR_TOP)
+        .center(S.SMA_X, S.CASE_H - S.SMA_PAD_THK / 2.0)
+        .rect(S.SMA_PAD_W, S.SMA_PAD_THK)
+        .extrude(S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP)
+    )
+    body = body.union(sma_pad)
+
+    # 2. Three full-height M2 stack through-pillars (TL, TR, BL)
+    for px, py in S.M2_POSTS_STACK:
+        pillar = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_MID_FLOOR_TOP)
+            .center(px, py)
+            .circle(S.RUTHEX_M2_BOSS / 2.0)
+            .extrude(S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP)
+        )
+        # Small tie-web fusing each corner pillar firmly into outer perimeter walls
+        sx = 1.0 if px > 0 else -1.0
+        sy = 1.0 if py > S.WS_CY else -1.0
+        wx_web = abs(sx * S.X_IN - px) + 1.5
+        wy_web = abs((S.Y_IN_MAX if sy > 0 else S.Y_IN_MIN) - py) + 1.5
+        web_x = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_MID_FLOOR_TOP)
+            .center((px + sx * S.X_IN) / 2.0, py)
+            .rect(wx_web, S.RUTHEX_M2_BOSS * 0.85)
+            .extrude(S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP)
+        )
+        web_y = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_MID_FLOOR_TOP)
+            .center(px, (py + (S.Y_IN_MAX if sy > 0 else S.Y_IN_MIN)) / 2.0)
+            .rect(S.RUTHEX_M2_BOSS * 0.85, wy_web)
+            .extrude(S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP)
+        )
+        body = body.union(pillar).union(web_x).union(web_y)
+
+    # 3. UM980 left locating rails (leaves Y = 2.5..10.5 open for IPEX coax & Y = 15..40 for CR2032)
+    for ry0, ry1 in ((10.50, 14.00), (41.00, 46.50)):
+        rail = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_MID_FLOOR_TOP)
+            .center(S.UM_X0 - 0.72, (ry0 + ry1) / 2.0)
+            .rect(1.05, ry1 - ry0)
+            .extrude(2.50)
+        )
+        body = body.union(rail)
+
+    # 4. TPS63020 elevated cradle (1.0 mm floor standoffs + 4 low corner retaining nubs)
+    tps_pad = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_MID_FLOOR_TOP)
+        .center(S.TPS_CX, S.TPS_CY)
+        .rect(S.TPS_W - 2.4, S.TPS_H - 2.4)
+        .extrude(S.TPS_CRADLE_H)
+    )
+    body = body.union(tps_pad)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            nx = S.TPS_CX + sx * (S.TPS_W / 2.0 + 0.75)
+            ny = S.TPS_CY + sy * (S.TPS_H / 2.0 - 2.50)
+            nub_x = (
+                cq.Workplane("XY")
+                .workplane(offset=S.Z_MID_FLOOR_TOP)
+                .center(nx, ny)
+                .rect(1.00, 3.80)
+                .extrude(S.TPS_CRADLE_H + 2.20)
+            )
+            body = body.union(nub_x)
+
+    # 5. CR2032 split C-clip retaining cradle (open arc facing -X/+Y toward J9 RTC)
+    c_outer = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_MID_FLOOR_TOP)
+        .center(S.RTC_CX, S.RTC_CY)
+        .circle(S.RTC_CRADLE_OD / 2.0)
+        .extrude(S.RTC_CRADLE_H)
+    )
+    c_inner = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_MID_FLOOR_TOP - 0.1)
+        .center(S.RTC_CX, S.RTC_CY)
+        .circle(S.RTC_CRADLE_ID / 2.0)
+        .extrude(S.RTC_CRADLE_H + 0.5)
+    )
+    c_ring = c_outer.cut(c_inner)
+    # Cut 10.0 mm wide wire-exit gap angled toward (-X, +Y) (135 deg)
+    gap = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_MID_FLOOR_TOP - 0.1)
+        .center(S.RTC_CX, S.RTC_CY)
+        .transformed(rotate=(0, 0, 135))
+        .center(S.RTC_CRADLE_OD / 2.0, 0.0)
+        .rect(8.0, 10.0)
+        .extrude(S.RTC_CRADLE_H + 0.5)
+    )
+    body = body.union(c_ring.cut(gap))
+
+    # 6. Upward alignment tabs (Z = -13.00 .. -11.80) mating into Piece 1 recesses
+    for cx, cy, wx, wy in _tab_specs_12():
+        tab = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_12 - 0.05)
+            .center(cx, cy)
+            .rect(wx, wy)
+            .extrude(S.TAB_H + 0.05)
+        )
+        body = body.union(tab)
+
+    # Trim outer envelope before cutouts
+    outer_clip = make_rounded_box(S.CASE_W, S.CASE_H, h_box + S.TAB_H + 1.0, S.CORNER_R,
+                                  cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_23)
+    body = body.intersect(outer_clip)
+
+    # 7. UM980 flush bottom wall cutout (X = -1.75 .. +26.75, Y = 0.0 .. 2.55, open top)
+    um_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_MID_FLOOR_TOP)
+        .center(S.UM_CX, S.WALL_BOT / 2.0)
+        .rect(S.UM_W + 2.0 * S.FIT_CLEAR, S.WALL_BOT + 1.2)
+        .extrude(S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP + 0.5)
+    )
+    body = body.cut(um_cut)
+
+    # 8. UM980 4 x M2 floor mounting holes (45-deg CSK from underside Z = -25.50)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            hx = S.UM_CX + sx * S.UM_HOLE_DX / 2.0
+            hy = S.UM_CY + sy * S.UM_HOLE_DY / 2.0
+            body = body.cut(
+                make_csk_cone_through(hx, hy, S.Z_SPLIT_23, S.Z_MID_FLOOR_THK,
+                                      S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D,
+                                      cone_at_z_min=True)
+            )
+
+    # 9. BAT_SLOT floor pass-through (12.0 x 6.0 mm stadium slot)
+    body = body.cut(
+        make_stadium_slot(S.BAT_SLOT_CX, S.BAT_SLOT_CY,
+                          S.BAT_SLOT_W, S.BAT_SLOT_H,
+                          S.Z_SPLIT_23 - 0.5, S.Z_MID_FLOOR_THK + 1.0)
+    )
+
+    # 10. Top-Center SMA-F bulkhead bore w/ +Z anti-rotation D-flat (back-down print)
+    body = body.cut(
+        make_sma_dflat_y_bore(S.SMA_X, S.CASE_H + 0.5, S.SMA_PAD_THK + 1.5,
+                              S.SMA_Z, S.SMA_BORE_DIA, S.SMA_FLAT,
+                              flat_at_plus_z=True)
+    )
+
+    # 11. Three M2 stack through-bores (TL, TR, BL)
+    for px, py in S.M2_POSTS_STACK:
+        bore = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_23 - 0.5)
+            .center(px, py)
+            .circle(S.HOLE_CLEAR_M2 / 2.0)
+            .extrude(h_box + S.TAB_H + 1.0)
+        )
+        body = body.cut(bore)
+
+    # 12. Bottom rim alignment recesses on Z = -25.50 (receiving Piece 3 upward tabs)
+    for cx, cy, wx, wy in _tab_specs_23():
+        rec = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_23 - 0.05)
+            .center(cx, cy)
+            .rect(wx + 2.0 * S.TAB_CLEAR, wy + 2.0 * S.TAB_CLEAR)
+            .extrude(1.10 + 0.05)
+        )
+        body = body.cut(rec)
+
+    return body
+
+
+# ==============================================================================
+# Piece 3: Battery_Ring (Z = -25.50 .. -37.00, prints back-down on Z = -37.00)
+# ==============================================================================
+def build_battery_ring() -> cq.Workplane:
+    h_ring = S.BAT_RING_H  # 11.50
+    body = make_rounded_box(S.CASE_W, S.CASE_H, h_ring, S.CORNER_R,
+                            cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_23 - h_ring)
+
+    cav_r = max(0.5, S.CORNER_R - S.WALL_SIDE)
+    cavity = make_rounded_box(
+        S.CAVITY_W, S.CAVITY_H, h_ring + 1.0, radius=cav_r,
+        cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_34 - 0.5,
+    )
+    body = body.cut(cavity)
+
+    # Corner posts inside ring (TL, TR D-profile clipped at |X| = 18.20; BL, BR full OD 6.0)
+    for px, py in S.M2_POSTS_ALL:
+        boss = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_34)
+            .center(px, py)
+            .circle(S.RUTHEX_M2_BOSS / 2.0)
+            .extrude(h_ring)
+        )
+        sx = 1.0 if px > 0 else -1.0
+        sy = 1.0 if py > S.WS_CY else -1.0
+        wx_web = abs(sx * S.X_IN - px) + 1.5
+        wy_web = abs((S.Y_IN_MAX if sy > 0 else S.Y_IN_MIN) - py) + 1.5
+        web_x = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_34)
+            .center((px + sx * S.X_IN) / 2.0, py)
+            .rect(wx_web, S.RUTHEX_M2_BOSS * 0.85)
+            .extrude(h_ring)
+        )
+        web_y = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_34)
+            .center(px, (py + (S.Y_IN_MAX if sy > 0 else S.Y_IN_MIN)) / 2.0)
+            .rect(S.RUTHEX_M2_BOSS * 0.85, wy_web)
+            .extrude(h_ring)
+        )
+        body = body.union(boss).union(web_x).union(web_y)
+
+    # Upward alignment tabs (Z = -25.50 .. -24.60, 0.90 mm tall)
+    for cx, cy, wx, wy in _tab_specs_23():
+        tab = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_23 - 0.05)
+            .center(cx, cy)
+            .rect(wx, wy)
+            .extrude(0.90 + 0.05)
+        )
+        body = body.union(tab)
+
+    # Trim outer envelope
+    outer_clip = make_rounded_box(S.CASE_W, S.CASE_H, h_ring + 1.5, S.CORNER_R,
+                                  cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_34)
+    body = body.intersect(outer_clip)
+
+    # Carve clean rectangular 3000 mAh LiPo bay (X = -18.20..+18.20, Y = 15.00..81.50)
+    #   Creates flat inner D-profile faces on TL/TR posts while keeping BL/BR full OD 6.00 mm.
+    lipo_bay = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_34 - 0.5)
+        .center(0.0, S.BAT_BAY_CY)
+        .rect(S.BAT_BAY_W, S.BAT_BAY_Y1 - S.BAT_BAY_Y0)
+        .extrude(h_ring + 2.0)
+    )
+    body = body.cut(lipo_bay)
+
+    # TL, TR, BL: Dia 2.30 mm M2 through-bores
+    for px, py in S.M2_POSTS_STACK:
+        bore = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_34 - 0.5)
+            .center(px, py)
+            .circle(S.HOLE_CLEAR_M2 / 2.0)
+            .extrude(h_ring + 2.0)
+        )
+        body = body.cut(bore)
+
+    # BR: Ruthex M2 heat-set insert pocket (Dia 3.20 x 5.00 mm) open to rear (Z = -37.00)
+    bx, by = S.M2_POST_BR
+    insert_pocket = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_34 - 0.1)
+        .center(bx, by)
+        .circle(S.RUTHEX_M2_OD / 2.0)
+        .extrude(S.RUTHEX_M2_DEPTH + 0.1)
+    )
+    body = body.cut(insert_pocket)
+
+    return body
+
+
+# ==============================================================================
+# Piece 4: Interchangeable Battery_Back_Cover Variants + Belt_Clip_Arm
+# ==============================================================================
+def _add_cover_csk_holes(plate: cq.Workplane, z_outer: float, thk: float) -> cq.Workplane:
+    """Cut 4 symmetric 45-deg M2 CSK bores matching 40.9 x 59.7 mm grid."""
+    for px, py in S.M2_POSTS_ALL:
+        plate = plate.cut(
+            make_csk_cone_through(px, py, z_outer, thk,
+                                  S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D,
+                                  cone_at_z_min=True)
+        )
+    return plate
+
+
+def build_battery_cover_flat() -> cq.Workplane:
+    """4A: Clean 2.50 mm flat rear cover (prints flat on Z = -39.50)."""
+    plate = make_rounded_box(S.CASE_W, S.CASE_H, S.COVER_FLAT_THK, S.CORNER_R,
+                             cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_REAR_OUTER_FLAT)
+    plate = plate.faces("<Z").edges().chamfer(0.50)
+    return _add_cover_csk_holes(plate, S.Z_REAR_OUTER_FLAT, S.COVER_FLAT_THK)
+
+
+def build_battery_cover_pole() -> cq.Workplane:
+    """4B: Pole cover w/ 1/4"-20 Ruthex boss + anti-rotation pin bore (prints face-down)."""
+    plate = make_rounded_box(S.CASE_W, S.CASE_H, S.COVER_FLAT_THK, S.CORNER_R,
+                             cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_REAR_OUTER_FLAT)
+    plate = _add_cover_csk_holes(plate, S.Z_REAR_OUTER_FLAT, S.COVER_FLAT_THK)
+
+    # Reinforced stadium boss protruding -Z from Z = -39.50 to -52.50
+    boss = make_stadium_slot(0.0, S.POLE_BOSS_CY,
+                             S.POLE_BOSS_W, S.POLE_BOSS_H,
+                             S.Z_REAR_OUTER_FLAT - S.POLE_BOSS_PROTRUDE,
+                             S.POLE_BOSS_PROTRUDE + 0.1)
+    # 45-deg base flare where boss meets rear plate for structural stiffness
+    flare = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_REAR_OUTER_FLAT + 0.05)
+        .center(0.0, S.POLE_BOSS_CY)
+        .rect(S.POLE_BOSS_W + 2.4, S.POLE_BOSS_H + 2.4)
+        .workplane(offset=-1.25)
+        .rect(S.POLE_BOSS_W - 0.6, S.POLE_BOSS_H - 0.6)
+        .loft(combine=True)
+    )
+    body = plate.union(boss).union(flare)
+
+    # 1/4"-20 Ruthex pocket (Dia 8.00 x 13.70 mm) open to rear face (-Z)
+    z_boss_outer = S.Z_REAR_OUTER_FLAT - S.POLE_BOSS_PROTRUDE  # -52.50
+    q20_pocket = (
+        cq.Workplane("XY")
+        .workplane(offset=z_boss_outer - 0.1)
+        .center(0.0, S.POLE_Q20_Y)
+        .circle(S.RUTHEX_Q20_OD / 2.0)
+        .extrude(S.RUTHEX_Q20_DEPTH + 0.1)
+    )
+    # Anti-rotation dowel bore (Dia 4.00 x 6.00 mm)
+    pin_bore = (
+        cq.Workplane("XY")
+        .workplane(offset=z_boss_outer - 0.1)
+        .center(0.0, S.POLE_ANTIROT_Y)
+        .circle(S.POLE_ANTIROT_DIA / 2.0)
+        .extrude(S.POLE_ANTIROT_DEPTH + 0.1)
+    )
+    return body.cut(q20_pocket).cut(pin_bore)
+
+
+def build_battery_cover_clip() -> cq.Workplane:
+    """4C: Low-profile rear cover w/ 2 x M2 Ruthex spine for Belt_Clip_Arm."""
+    plate = make_rounded_box(S.CASE_W, S.CASE_H, S.COVER_FLAT_THK, S.CORNER_R,
+                             cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_REAR_OUTER_FLAT)
+    plate = _add_cover_csk_holes(plate, S.Z_REAR_OUTER_FLAT, S.COVER_FLAT_THK)
+
+    z_spine_outer = S.Z_REAR_OUTER_FLAT - S.CLIP_SPINE_PROTRUDE  # -43.00
+    spine = make_stadium_slot(0.0, S.CLIP_SPINE_CY,
+                              S.CLIP_SPINE_W, S.CLIP_SPINE_H,
+                              z_spine_outer, S.CLIP_SPINE_PROTRUDE + 0.1)
+    body = plate.union(spine)
+
+    # Two M2 Ruthex pockets (Dia 3.20 x 5.00 mm, 24.0 mm pitch) open to rear face
+    for my in (S.CLIP_M2_Y_BOT, S.CLIP_M2_Y_TOP):
+        pk = (
+            cq.Workplane("XY")
+            .workplane(offset=z_spine_outer - 0.1)
+            .center(0.0, my)
+            .circle(S.RUTHEX_M2_OD / 2.0)
+            .extrude(S.RUTHEX_M2_DEPTH + 0.1)
+        )
+        body = body.cut(pk)
+    return body
+
+
+def build_belt_clip_arm() -> cq.Workplane:
+    """Separate ergonomic PETG spring belt/pocket clip (prints flat on YZ side)."""
+    z_mount = S.Z_REAR_OUTER_FLAT - S.CLIP_SPINE_PROTRUDE  # -43.00 (mating face)
+    # Closed 2D side profile in (Y, Z) plane:
+    #   Base pad flush against z_mount from Y = 23.0 .. 57.0, thickness 3.0 mm (-43..-46)
+    #   Smooth top bend around Y = 61.5, arched spring leaf down to Y = 12.0 w/ flared tip
+    pts = [
+        (23.0, z_mount),
+        (57.0, z_mount),
+        (60.5, z_mount - 0.8),
+        (62.2, z_mount - 3.2),
+        (62.0, z_mount - 6.0),
+        (60.0, z_mount - 8.2),
+        (56.0, z_mount - 9.0),
+        (24.0, z_mount - 9.0),
+        (17.5, z_mount - 6.4),   # Retention pinch toward case
+        (13.0, z_mount - 8.0),   # Flared belt-entry lip
+        (11.6, z_mount - 10.6),
+        (13.8, z_mount - 11.9),
+        (18.0, z_mount - 9.4),
+        (24.5, z_mount - 11.6),
+        (56.2, z_mount - 11.6),
+        (61.5, z_mount - 10.6),
+        (64.5, z_mount - 7.4),
+        (64.8, z_mount - 2.6),
+        (62.0, z_mount + 0.0),   # Flush top backing curve stops at z_mount
+        (60.2, z_mount - 0.0),
+        (57.0, z_mount - 3.0),
+        (23.0, z_mount - 3.0),
+    ]
+    # Note: keep strictly <= z_mount so zero clash with cover spine!
+    pts_clean = [
+        (23.0, z_mount),
+        (57.0, z_mount),
+        (60.2, z_mount - 0.6),
+        (62.4, z_mount - 2.8),
+        (62.4, z_mount - 6.2),
+        (60.0, z_mount - 8.6),
+        (56.0, z_mount - 9.2),
+        (24.0, z_mount - 9.2),
+        (17.8, z_mount - 6.6),
+        (13.2, z_mount - 8.2),
+        (11.8, z_mount - 10.6),
+        (14.0, z_mount - 11.8),
+        (18.0, z_mount - 9.4),
+        (24.5, z_mount - 11.8),
+        (56.2, z_mount - 11.8),
+        (61.6, z_mount - 10.6),
+        (64.8, z_mount - 7.2),
+        (64.8, z_mount - 2.4),
+        (61.4, z_mount - 0.05),  # Keep strictly below z_mount (0.05 mm margin)
+        (60.2, z_mount - 0.05),
+        (57.0, z_mount - 3.0),
+        (23.0, z_mount - 3.0),
+    ]
+    # Wait: the last 3 points crossed back inside the bend; build cleanly as outer-to-inner loop:
+    pts_loop = [
+        (23.0, z_mount),         # Base inner face bottom
+        (57.0, z_mount),         # Base inner face top
+        (60.8, z_mount - 0.6),   # Outer bend top
+        (63.4, z_mount - 3.2),
+        (63.6, z_mount - 7.0),
+        (60.8, z_mount - 10.4),
+        (56.0, z_mount - 11.8),  # Outer spring leaf top
+        (24.2, z_mount - 11.8),  # Outer spring leaf low
+        (17.8, z_mount - 9.4),   # Outer pinch crest
+        (13.6, z_mount - 11.8),  # Outer flared lip tip
+        (11.8, z_mount - 10.6),  # Tip end
+        (13.2, z_mount - 8.6),   # Inner flared lip
+        (17.8, z_mount - 6.6),   # Inner pinch bump
+        (24.6, z_mount - 9.2),   # Inner spring leaf low
+        (56.0, z_mount - 9.2),   # Inner spring leaf top
+        (59.4, z_mount - 8.2),   # Inner bend curve
+        (60.8, z_mount - 6.0),
+        (60.6, z_mount - 4.0),
+        (58.4, z_mount - 3.0),   # Meets base outer face
+        (23.0, z_mount - 3.0),   # Base outer face bottom
+    ]
+    arm = (
+        cq.Workplane("YZ")
+        .workplane(offset=-S.ARM_W / 2.0)
+        .polyline(pts_loop)
+        .close()
+        .extrude(S.ARM_W)
+    )
+    # 2 x M2 CSK mounting holes (24.0 mm pitch, cone facing outward -Z)
+    for my in (S.CLIP_M2_Y_BOT, S.CLIP_M2_Y_TOP):
+        arm = arm.cut(
+            make_csk_cone_through(0.0, my, z_mount - S.ARM_BASE_THK,
+                                  S.ARM_BASE_THK, S.HOLE_CLEAR_M2,
+                                  S.M2_CSK_HEAD_D, cone_at_z_min=True)
+        )
+    return arm
+
+
+# ==============================================================================
+# Piece 5: Side_Actuators (RESET plunger, BOOT plunger, SW1 slide shuttle)
+# ==============================================================================
+def _build_tact_plunger(cy: float, z_ctr: float) -> cq.Workplane:
+    """Build one captive tactile button plunger in Waveshare_Top_Box right wall."""
+    # Inner tip (0.15 mm clear of PCBA tactile tip ~24.70)
+    tip = (
+        cq.Workplane("YZ")
+        .workplane(offset=24.85)
+        .center(cy, z_ctr)
+        .circle(S.PLUNGER_TIP_DIA / 2.0)
+        .extrude(0.75)
+    )
+    # Inner captive flange (X = 25.60 .. 27.20, Dia 5.40 > Dia 4.00 bore)
+    flange = (
+        cq.Workplane("YZ")
+        .workplane(offset=25.60)
+        .center(cy, z_ctr)
+        .circle(S.PLUNGER_FLANGE_DIA / 2.0)
+        .extrude(1.60)
+    )
+    # Outer shaft (X = 27.20 .. 30.80, Dia 3.50 inside Dia 4.00 bore, 0.80 mm proud)
+    shaft = (
+        cq.Workplane("YZ")
+        .workplane(offset=27.20)
+        .center(cy, z_ctr)
+        .circle(S.PLUNGER_SHAFT_DIA / 2.0)
+        .extrude(S.CASE_W / 2.0 + S.PLUNGER_PROUD - 27.20)
+    )
+    return tip.union(flange).union(shaft)
+
+
+def _build_sw1_shuttle() -> cq.Workplane:
+    """Build captive SW1 slide-switch shuttle w/ inner U-fork & ribbed thumb pad."""
+    cy = S.WS_SW1_Y_CTR
+    cz = S.WS_SW1_Z_CTR
+    # Inner U-fork arms embracing onboard ~1.6 mm toggle nub (X = 24.80 .. 26.20)
+    fork_gap = S.SW1_SHUTTLE_FORK_W
+    arm_y = 1.10
+    fork_a = (
+        cq.Workplane("XY")
+        .workplane(offset=cz - S.SW1_SHUTTLE_STEM_Z / 2.0)
+        .center(25.50, cy - fork_gap / 2.0 - arm_y / 2.0)
+        .rect(1.40, arm_y)
+        .extrude(S.SW1_SHUTTLE_STEM_Z)
+    )
+    fork_b = (
+        cq.Workplane("XY")
+        .workplane(offset=cz - S.SW1_SHUTTLE_STEM_Z / 2.0)
+        .center(25.50, cy + fork_gap / 2.0 + arm_y / 2.0)
+        .rect(1.40, arm_y)
+        .extrude(S.SW1_SHUTTLE_STEM_Z)
+    )
+    # Captive inner flange (X = 26.15 .. 27.25, H_Z = 4.80 > 3.40 slot, clear of BR shelf)
+    flange = (
+        cq.Workplane("XY")
+        .workplane(offset=cz - S.SW1_SHUTTLE_FLANGE_Z / 2.0)
+        .center(26.70, cy)
+        .rect(1.10, S.SW1_SHUTTLE_FLANGE_Y)
+        .extrude(S.SW1_SHUTTLE_FLANGE_Z)
+    )
+    # Slot-riding stem (X = 27.20 .. 30.10)
+    stem = (
+        cq.Workplane("XY")
+        .workplane(offset=cz - S.SW1_SHUTTLE_STEM_Z / 2.0)
+        .center(28.65, cy)
+        .rect(2.90, S.SW1_SHUTTLE_STEM_Y)
+        .extrude(S.SW1_SHUTTLE_STEM_Z)
+    )
+    # Outer thumb pad (X = 30.05 .. 31.05, 1.0 mm proud)
+    pad = (
+        cq.Workplane("XY")
+        .workplane(offset=cz - S.SW1_SHUTTLE_STEM_Z / 2.0 - 0.10)
+        .center(30.55, cy)
+        .rect(1.00, S.SW1_SHUTTLE_STEM_Y + 0.80)
+        .extrude(S.SW1_SHUTTLE_STEM_Z + 0.20)
+    )
+    return fork_a.union(fork_b).union(flange).union(stem).union(pad)
+
+
+def build_side_actuators() -> cq.Workplane:
+    """Return compound of 3 solids: RESET plunger, BOOT plunger, SW1 slide shuttle."""
+    p_rst = _build_tact_plunger(S.WS_RESET_Y, S.WS_BTN_Z_CTR)
+    p_bot = _build_tact_plunger(S.WS_BOOT_Y, S.WS_BTN_Z_CTR)
+    shuttle = _build_sw1_shuttle()
+    comp = cq.Compound.makeCompound([
+        p_rst.val(),
+        p_bot.val(),
+        shuttle.val(),
+    ])
+    return cq.Workplane("XY").newObject([comp])
+
+
+# ==============================================================================
+# Parametric Hardware Stand-In Models (Collision & Packaging Checks)
+# ==============================================================================
+def build_hardware_refs() -> dict[str, cq.Workplane]:
+    # 1. Waveshare ESP32-S3-Touch-LCD-2.8B (glass + PCBA + 4x M2 brass posts)
+    ws_glass = make_rounded_box(S.WS_GLASS_W, S.WS_GLASS_H, S.WS_GLASS_THK, S.WS_GLASS_R,
+                                cx=S.WS_CX, cy=S.WS_CY, z_min=S.Z_GLASS_BACK)
+    ws_pcba = make_rounded_box(S.WS_PCBA_W, S.WS_PCBA_H, S.WS_PCBA_THK, 0.5,
+                               cx=S.WS_CX, cy=S.WS_CY, z_min=S.WS_PCBA_Z_BOT)
+    ws = ws_glass.union(ws_pcba)
+    for px, py in S.M2_POSTS_ALL:
+        post = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_WS_POST_BOT)
+            .center(px, py)
+            .circle(S.WS_POST_DIA / 2.0)
+            .extrude(S.WS_PCBA_Z_BOT - S.Z_WS_POST_BOT)
+        )
+        ws = ws.union(post)
+    # J7 2x12 female header body (clearance envelope)
+    j7 = (
+        cq.Workplane("XY")
+        .workplane(offset=S.WS_J7_Z_BOT)
+        .center(S.WS_J7_X0 + S.WS_J7_W / 2.0, (S.WS_J7_Y0 + S.WS_J7_Y1) / 2.0)
+        .rect(S.WS_J7_W, S.WS_J7_H)
+        .extrude(S.WS_PCBA_Z_BOT - S.WS_J7_Z_BOT)
+    )
+    ws = ws.union(j7)
+
+    # 2. MJRTK-UM980 aluminum heatsink case
+    um980 = make_rounded_box(S.UM_W, S.UM_H, S.UM_Z_THK, 1.0,
+                             cx=S.UM_CX, cy=S.UM_CY, z_min=S.UM_Z_BOT)
+
+    # 3. TPS63020 buck-boost module
+    tps = (
+        cq.Workplane("XY")
+        .workplane(offset=S.TPS_Z_BOT)
+        .center(S.TPS_CX, S.TPS_CY)
+        .rect(S.TPS_W, S.TPS_H)
+        .extrude(S.TPS_Z_THK)
+    )
+
+    # 4. CR2032 wrapped coin cell
+    cr2032 = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_MID_FLOOR_TOP)
+        .center(S.RTC_CX, S.RTC_CY)
+        .circle(S.RTC_CELL_DIA / 2.0)
+        .extrude(S.RTC_CELL_H)
+    )
+
+    # 5. SMA-F bulkhead flange (D-flat threaded barrel matching bore + outer hex nut)
+    sma_barrel = make_sma_dflat_y_bore(
+        S.SMA_X, S.CASE_H + 0.1, 11.0, S.SMA_Z,
+        S.SMA_BORE_DIA - 0.30, S.SMA_FLAT - 0.25, flat_at_plus_z=True,
+    )
+    sma_hex = (
+        cq.Workplane("XZ")
+        .workplane(offset=-(S.CASE_H + 0.1))
+        .center(S.SMA_X, S.SMA_Z)
+        .polygon(6, 9.2)
+        .extrude(-3.2)
+    )
+    sma = sma_barrel.union(sma_hex)
+
+    # 6. 3000 mAh 1S protected LiPo pouch cell
+    lipo = make_rounded_box(S.BAT_CELL_W, S.BAT_CELL_H, S.BAT_CELL_THK, 1.5,
+                            cx=0.0, cy=S.BAT_BAY_Y0 + 0.25 + S.BAT_CELL_H / 2.0,
+                            z_min=S.BAT_BAY_Z_BOT + 0.25)
+
+    return {
+        "waveshare_28b": ws,
+        "um980": um980,
+        "tps63020": tps,
+        "cr2032": cr2032,
+        "sma": sma,
+        "lipo_3000": lipo,
+    }
+
+
+# ==============================================================================
+# Print Orientation Helpers, Automated Audits & Exporters
+# ==============================================================================
+def to_print_bed(shape: cq.Workplane, mode: str) -> cq.Workplane:
+    """Orient part flat onto Z = 0.00 build plate for support-free PETG printing."""
+    if mode == "face_down":
+        s = shape.rotate((0, 0, 0), (1, 0, 0), 180.0)
+    elif mode == "side_down_yz":
+        s = shape.rotate((0, 0, 0), (0, 1, 0), 90.0)
+    elif mode == "actuators_flat":
+        # Lay Side_Actuators flat on bed by rotating 90 deg around Y (plungers upright/flat)
+        s = shape.rotate((0, 0, 0), (0, 1, 0), -90.0)
+    else:
+        s = shape
+    bb = s.val().BoundingBox()
+    return s.translate((0.0, 0.0, -bb.zmin))
+
+
+def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
+                             refs: dict[str, cq.Workplane]) -> None:
+    """Run manifold, outer envelope, and 0.0000 mm^3 collision audits."""
+    print("\n--- [1/3] Manifold & Outer Envelope Checks ---")
+    for name, shp in parts.items():
+        solids = shp.solids().vals()
+        n_solids = len(solids)
+        expected = 3 if name == "Side_Actuators" else 1
+        assert n_solids == expected, f"{name}: expected {expected} solid(s), got {n_solids}"
+        bb = shp.val().BoundingBox()
+        if name in ("Waveshare_Top_Box", "Mid_Electronics_Box", "Battery_Ring",
+                    "Battery_Back_Cover_Flat"):
+            assert abs(bb.xmin + S.CASE_W / 2.0) < 0.05, f"{name} xmin={bb.xmin:.3f}"
+            assert abs(bb.xmax - S.CASE_W / 2.0) < 0.05, f"{name} xmax={bb.xmax:.3f}"
+            assert abs(bb.ymin - 0.0) < 0.05, f"{name} ymin={bb.ymin:.3f}"
+            assert abs(bb.ymax - S.CASE_H) < 0.05, f"{name} ymax={bb.ymax:.3f}"
+        vol_cm3 = sum(s.Volume() for s in solids) / 1000.0
+        mass_g = vol_cm3 * 1.27
+        print(f"  [OK] {name:24s}: {n_solids} solid(s), vol={vol_cm3:6.2f} cm^3 "
+              f"(~{mass_g:5.1f} g), X[{bb.xmin:6.2f},{bb.xmax:6.2f}] "
+              f"Y[{bb.ymin:5.2f},{bb.ymax:5.2f}] Z[{bb.zmin:6.2f},{bb.zmax:6.2f}]")
+
+    print("\n--- [2/3] Printed Part vs Printed Part Interference Audit ---")
+    printed_pairs = [
+        ("Waveshare_Top_Box", "Mid_Electronics_Box"),
+        ("Waveshare_Top_Box", "Battery_Ring"),
+        ("Mid_Electronics_Box", "Battery_Ring"),
+        ("Battery_Ring", "Battery_Back_Cover_Flat"),
+        ("Battery_Ring", "Battery_Back_Cover_Pole"),
+        ("Battery_Ring", "Battery_Back_Cover_Clip"),
+        ("Battery_Back_Cover_Clip", "Belt_Clip_Arm"),
+        ("Waveshare_Top_Box", "Side_Actuators"),
+        ("Mid_Electronics_Box", "Side_Actuators"),
+        ("Battery_Ring", "Side_Actuators"),
+    ]
+    for a_name, b_name in printed_pairs:
+        inter = parts[a_name].intersect(parts[b_name])
+        vol = sum(s.Volume() for s in inter.solids().vals())
+        print(f"  {a_name:24s} vs {b_name:24s}: overlap = {vol:8.4f} mm^3")
+        assert vol <= 0.05, f"Interference failure: {a_name} vs {b_name} = {vol:.4f} mm^3"
+
+    print("\n--- [3/3] Printed Enclosure vs Parametric REF_* Hardware Audit ---")
+    ref_pairs = [
+        ("Waveshare_Top_Box", "waveshare_28b"),
+        ("Mid_Electronics_Box", "waveshare_28b"),
+        ("Side_Actuators", "waveshare_28b"),
+        ("Mid_Electronics_Box", "um980"),
+        ("Waveshare_Top_Box", "um980"),
+        ("Mid_Electronics_Box", "tps63020"),
+        ("Waveshare_Top_Box", "tps63020"),
+        ("Mid_Electronics_Box", "cr2032"),
+        ("Mid_Electronics_Box", "sma"),
+        ("Battery_Ring", "lipo_3000"),
+        ("Mid_Electronics_Box", "lipo_3000"),
+        ("Battery_Back_Cover_Flat", "lipo_3000"),
+    ]
+    for p_name, r_name in ref_pairs:
+        inter = parts[p_name].intersect(refs[r_name])
+        vol = sum(s.Volume() for s in inter.solids().vals())
+        print(f"  {p_name:24s} vs REF_{r_name:14s}: overlap = {vol:8.4f} mm^3")
+        assert vol <= 0.05, f"Hardware collision: {p_name} vs REF_{r_name} = {vol:.4f} mm^3"
+
+    # REF vs REF sanity checks inside Mid_Electronics_Box
+    ref_internal_pairs = [
+        ("waveshare_28b", "um980"),
+        ("waveshare_28b", "tps63020"),
+        ("waveshare_28b", "cr2032"),
+        ("um980", "tps63020"),
+        ("um980", "cr2032"),
+        ("tps63020", "cr2032"),
+        ("um980", "sma"),
+        ("tps63020", "sma"),
+    ]
+    for ra, rb in ref_internal_pairs:
+        inter = refs[ra].intersect(refs[rb])
+        vol = sum(s.Volume() for s in inter.solids().vals())
+        print(f"  REF_{ra:14s} vs REF_{rb:14s}: overlap = {vol:8.4f} mm^3")
+        assert vol <= 0.05, f"Hardware-to-hardware clash: {ra} vs {rb} = {vol:.4f} mm^3"
+
+
+def export_2d_dxf(path: Path) -> None:
+    """Export AutoCAD LT 2010 (R2010 / AC1024) layered 2D interface profile DXF."""
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+
+    layers = [
+        ("CASE_OUTLINE", 7),
+        ("WAVESHARE_28B", 3),
+        ("MID_ELECTRONICS", 4),
+        ("BATTERY_BAY", 2),
+        ("FASTENERS_M2", 1),
+        ("CROWN_SMA", 6),
+        ("RIGHT_WALL_IO", 5),
+        ("REAR_COVERS", 30),
+    ]
+    for name, color in layers:
+        doc.layers.add(name, color=color)
+
+    def add_rect(cx: float, cy: float, w: float, h: float, layer: str) -> None:
+        hx, hy = w / 2.0, h / 2.0
+        msp.add_lwpolyline([
+            (cx - hx, cy - hy),
+            (cx + hx, cy - hy),
+            (cx + hx, cy + hy),
+            (cx - hx, cy + hy),
+        ], close=True, dxfattribs={"layer": layer})
+
+    # Front XY footprint (origin X=0, Y=0)
+    add_rect(0.0, S.CASE_H / 2.0, S.CASE_W, S.CASE_H, "CASE_OUTLINE")
+    add_rect(S.WS_CX, S.WS_CY, S.WS_GLASS_W, S.WS_GLASS_H, "WAVESHARE_28B")
+    add_rect(S.WS_CX, S.WS_CY, S.WS_PCBA_W, S.WS_PCBA_H, "WAVESHARE_28B")
+    add_rect(S.WS_CX, S.WS_CY, S.WS_LIP_OPEN_W, S.WS_LIP_OPEN_H, "WAVESHARE_28B")
+    add_rect(S.UM_CX, S.UM_CY, S.UM_W, S.UM_H, "MID_ELECTRONICS")
+    add_rect(S.TPS_CX, S.TPS_CY, S.TPS_W, S.TPS_H, "MID_ELECTRONICS")
+    msp.add_circle((S.RTC_CX, S.RTC_CY), S.RTC_CELL_DIA / 2.0, dxfattribs={"layer": "MID_ELECTRONICS"})
+    add_rect(S.BAT_SLOT_CX, S.BAT_SLOT_CY, S.BAT_SLOT_W, S.BAT_SLOT_H, "MID_ELECTRONICS")
+    add_rect(0.0, S.BAT_BAY_CY, S.BAT_BAY_W, S.BAT_BAY_Y1 - S.BAT_BAY_Y0, "BATTERY_BAY")
+
+    for px, py in S.M2_POSTS_ALL:
+        msp.add_circle((px, py), S.HOLE_CLEAR_M2 / 2.0, dxfattribs={"layer": "FASTENERS_M2"})
+        msp.add_circle((px, py), S.WS_POST_DIA / 2.0, dxfattribs={"layer": "FASTENERS_M2"})
+
+    # Right-wall projection (offset X = +80 mm; local X_dxf = +Z_asm shifted, Y_dxf = Y_asm)
+    rx_off = 80.0
+    add_rect(rx_off + S.Z_SPLIT_12 / 2.0, S.CASE_H / 2.0, abs(S.Z_SPLIT_12), S.CASE_H, "RIGHT_WALL_IO")
+    msp.add_circle((rx_off + S.WS_BTN_Z_CTR, S.WS_RESET_Y), S.WS_BTN_BORE_DIA / 2.0,
+                   dxfattribs={"layer": "RIGHT_WALL_IO"})
+    msp.add_circle((rx_off + S.WS_BTN_Z_CTR, S.WS_BOOT_Y), S.WS_BTN_BORE_DIA / 2.0,
+                   dxfattribs={"layer": "RIGHT_WALL_IO"})
+    add_rect(rx_off + S.WS_SD_Z_CTR, (S.WS_SD_Y0 + S.WS_SD_Y1) / 2.0,
+             S.WS_SD_H, S.WS_SD_Y1 - S.WS_SD_Y0, "RIGHT_WALL_IO")
+    add_rect(rx_off + S.WS_SW1_Z_CTR, S.WS_SW1_Y_CTR,
+             S.WS_SW1_SLOT_H, S.WS_SW1_SLOT_W, "RIGHT_WALL_IO")
+
+    # Top crown SMA projection (offset Y = +105 mm)
+    ty_off = S.CASE_H + 25.0
+    add_rect(0.0, ty_off + S.Z_REAR_OUTER_FLAT / 2.0, S.CASE_W, abs(S.Z_REAR_OUTER_FLAT), "CROWN_SMA")
+    msp.add_circle((S.SMA_X, ty_off + S.SMA_Z), S.SMA_BORE_DIA / 2.0, dxfattribs={"layer": "CROWN_SMA"})
+
+    # Rear covers Pole & Clip layouts (offset X = -90 and -165 mm)
+    add_rect(-90.0, S.CASE_H / 2.0, S.CASE_W, S.CASE_H, "REAR_COVERS")
+    add_rect(-90.0, S.POLE_BOSS_CY, S.POLE_BOSS_W, S.POLE_BOSS_H, "REAR_COVERS")
+    msp.add_circle((-90.0, S.POLE_Q20_Y), S.RUTHEX_Q20_OD / 2.0, dxfattribs={"layer": "REAR_COVERS"})
+    msp.add_circle((-90.0, S.POLE_ANTIROT_Y), S.POLE_ANTIROT_DIA / 2.0, dxfattribs={"layer": "REAR_COVERS"})
+
+    add_rect(-165.0, S.CASE_H / 2.0, S.CASE_W, S.CASE_H, "REAR_COVERS")
+    add_rect(-165.0, S.CLIP_SPINE_CY, S.CLIP_SPINE_W, S.CLIP_SPINE_H, "REAR_COVERS")
+    for my in (S.CLIP_M2_Y_BOT, S.CLIP_M2_Y_TOP):
+        msp.add_circle((-165.0, my), S.RUTHEX_M2_OD / 2.0, dxfattribs={"layer": "REAR_COVERS"})
+
+    doc.saveas(str(path))
+    print(f"  Exported DXF  -> {path.name}")
+
+
+def main() -> None:
+    print(f"=== {__filename__} {__version__} ===")
+    STEP_DIR.mkdir(parents=True, exist_ok=True)
+    STL_DIR.mkdir(parents=True, exist_ok=True)
+    DXF_DIR.mkdir(parents=True, exist_ok=True)
+
+    print(f"Building parametric RTK_Rover_Mini {__version__} enclosure parts...")
+    parts = {
+        "Waveshare_Top_Box":       build_waveshare_top_box(),
+        "Mid_Electronics_Box":     build_mid_electronics_box(),
+        "Battery_Ring":            build_battery_ring(),
+        "Battery_Back_Cover_Flat": build_battery_cover_flat(),
+        "Battery_Back_Cover_Pole": build_battery_cover_pole(),
+        "Battery_Back_Cover_Clip": build_battery_cover_clip(),
+        "Belt_Clip_Arm":           build_belt_clip_arm(),
+        "Side_Actuators":          build_side_actuators(),
+    }
+
+    print("Building parametric hardware stand-in models...")
+    refs = build_hardware_refs()
+
+    verify_assembly_and_refs(parts, refs)
+
+    print("\n--- Exporting B-Rep STEP & Print-Ready STL Files ---")
+    for name, shp in parts.items():
+        step_path = STEP_DIR / f"{name}.step"
+        cq.exporters.export(shp, str(step_path))
+        print(f"  Exported STEP -> {step_path.name}")
+
+    stl_map = [
+        ("Waveshare_Top_Box",       "waveshare_top_box_print.stl",       "face_down"),
+        ("Mid_Electronics_Box",     "mid_electronics_box_print.stl",     "back_down"),
+        ("Battery_Ring",            "battery_ring_print.stl",            "back_down"),
+        ("Battery_Back_Cover_Flat", "battery_cover_flat_print.stl",      "back_down"),
+        ("Battery_Back_Cover_Pole", "battery_cover_pole_print.stl",      "face_down"),
+        ("Battery_Back_Cover_Clip", "battery_cover_clip_print.stl",      "face_down"),
+        ("Belt_Clip_Arm",           "belt_clip_arm_print.stl",           "side_down_yz"),
+        ("Side_Actuators",          "side_actuators_print.stl",          "actuators_flat"),
+    ]
+    for name, stl_name, orient in stl_map:
+        stl_path = STL_DIR / stl_name
+        p_shp = to_print_bed(parts[name], orient)
+        cq.exporters.export(p_shp, str(stl_path), tolerance=0.05, angularTolerance=0.1)
+        print(f"  Exported STL  -> {stl_name}")
+
+    # Export 3 full Solid Edge B-Rep assemblies
+    variants = [
+        ("Flat", [("Battery_Back_Cover_Flat", cq.Color(0.20, 0.24, 0.29, 1.0))]),
+        ("Pole", [("Battery_Back_Cover_Pole", cq.Color(0.18, 0.28, 0.36, 1.0))]),
+        ("Clip", [
+            ("Battery_Back_Cover_Clip", cq.Color(0.18, 0.32, 0.30, 1.0)),
+            ("Belt_Clip_Arm",           cq.Color(0.12, 0.14, 0.16, 1.0)),
+        ]),
+    ]
+    for v_name, cover_parts in variants:
+        assy = cq.Assembly(name=f"RTK_Rover_Mini_Assembly_{v_name}")
+        base_parts = [
+            ("Waveshare_Top_Box",   cq.Color(0.22, 0.26, 0.32, 0.96)),
+            ("Mid_Electronics_Box", cq.Color(0.28, 0.33, 0.40, 1.0)),
+            ("Battery_Ring",        cq.Color(0.16, 0.20, 0.24, 1.0)),
+            *cover_parts,
+            ("Side_Actuators",      cq.Color(0.92, 0.48, 0.12, 1.0)),
+        ]
+        for pname, color in base_parts:
+            assy.add(parts[pname], name=pname, color=color)
+        for rname, rcolor in [
+            ("waveshare_28b", cq.Color(0.08, 0.36, 0.26, 1.0)),
+            ("um980",         cq.Color(0.12, 0.12, 0.14, 1.0)),
+            ("tps63020",      cq.Color(0.12, 0.26, 0.56, 1.0)),
+            ("cr2032",        cq.Color(0.86, 0.72, 0.16, 1.0)),
+            ("sma",           cq.Color(0.84, 0.66, 0.18, 1.0)),
+            ("lipo_3000",     cq.Color(0.80, 0.68, 0.18, 1.0)),
+        ]:
+            assy.add(refs[rname], name=f"REF_{rname}", color=rcolor)
+        assy_path = STEP_DIR / f"RTK_Rover_Mini_Assembly_{v_name}.step"
+        assy.export(str(assy_path))
+        print(f"  Exported ASSY -> {assy_path.name}")
+
+    export_2d_dxf(DXF_DIR / "RTK_Rover_Mini_Interfaces_2D.dxf")
+    print(f"\n=== ALL RTK_Rover_Mini CAD {__version__} CHECKS & EXPORTS PASSED! ===")
+
+
+if __name__ == "__main__":
+    main()

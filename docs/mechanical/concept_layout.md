@@ -2,6 +2,7 @@
 
 **Document Version:** `v0.5.0`  
 **Date:** December 28, 2026  
+**Production CAD:** [`cad/README.md`](cad/README.md) (`CAD v1.0.0`, `Z = 0.00` at front display glass, `-Z` backward into chassis; note that diagrams below index `Z = 0.0` from rear cover)  
 **Architecture:** **5-Piece Modular Stacked Enclosure** (`Waveshare_Top_Box` + `Mid_Electronics_Box` + `Battery_Ring` + interchangeable `Battery_Back_Cover` + `Side_Actuators`)  
 **Design History:** See [`archive/README.md`](archive/README.md) for earlier `1.47"`, Flat 2-Deck (`76 x 92 x 28 mm`), and Concept 2 Narrow 3-Deck (`64 x 82 x 37 mm`) layouts.
 
