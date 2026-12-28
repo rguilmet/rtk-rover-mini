@@ -1,12 +1,12 @@
 // =============================================================================
-// RTK_Rover_Mini 5-Piece Enclosure v1.0.0 (PETG Support-Free)
-// Parametric OpenSCAD Manifold mirror of mini_specs.py v1.0.0
+// RTK_Rover_Mini 6-Piece Enclosure v1.1.0 (PETG Support-Free)
+// Parametric OpenSCAD Manifold mirror of mini_specs.py v1.1.0
 // Coordinate origin: X = [-30..+30], Y = [0..84], Z = 0 front glass (-Z rear)
 // Units: millimeters (mm)
 // =============================================================================
 
 /* [View & Export Selector] */
-PART = "all"; // ["all", "bench_open", "rear_covers_compare", "print_plates", "top_box", "mid_box", "bat_ring", "cover_flat", "cover_pole", "cover_clip", "clip_arm", "actuators", "top_box_print", "mid_box_print", "bat_ring_print", "cover_flat_print", "cover_pole_print", "cover_clip_print", "clip_arm_print", "actuators_print"]
+PART = "all"; // ["all", "bench_open", "rear_covers_compare", "print_plates", "dress_cover", "support_frame", "mid_box", "bat_ring", "cover_flat", "cover_pole", "cover_clip", "clip_arm", "actuators", "dress_cover_print", "support_frame_print", "mid_box_print", "bat_ring_print", "cover_flat_print", "cover_pole_print", "cover_clip_print", "clip_arm_print", "actuators_print"]
 COVER_OPT = "flat"; // ["flat", "pole", "clip"]
 SHOW_HARDWARE = true;
 EXPLODE_MM = 0; // [0:1:40]
@@ -42,8 +42,14 @@ Z_LIP_TOP = Z_GLASS_BACK - Z_LIP_AIR_GAP;     // -2.15
 Z_LIP_CORBEL_H = 1.70;
 Z_LIP_THROAT_TOP = Z_LIP_TOP - Z_LIP_CORBEL_H;// -3.85
 Z_LIP_THROAT_BOT = Z_LIP_THROAT_TOP - 0.40;   // -4.25
+Z_SPLIT_DRESS = -5.40;
 Z_WS_POST_BOT = -11.27;
 Z_SPLIT_12 = -13.00;
+DRESS_SKIRT_THK = 1.30;
+DRESS_LIP_THK = 1.00;
+DRESS_LIP_H = 0.95;
+DRESS_LIP_SKIP_SD = [29.00, 45.50];
+DRESS_LIP_SKIP_USBC = [-7.00, 7.00];
 Z_MID_FLOOR_TOP = -23.50;
 Z_MID_FLOOR_THK = 2.00;
 Z_SPLIT_23 = -25.50;
@@ -150,7 +156,7 @@ module csk_through(cx, cy, z_min, thk, hole_d, head_d, cone_at_z_min = true) {
     }
 }
 
-module teardrop_x_bore(x0, x_len, cy, z_ctr, dia, peak_plus_z = false) {
+module teardrop_x_bore(x0, x_len, cy, z_ctr, dia, peak_plus_z = false, truncate_tip = 0) {
     r = dia / 2;
     s = peak_plus_z ? 1 : -1;
     d = r / sqrt(2);
@@ -158,9 +164,16 @@ module teardrop_x_bore(x0, x_len, cy, z_ctr, dia, peak_plus_z = false) {
     translate([x0, cy, z_ctr])
         rotate([0, 90, 0])
             linear_extrude(height = x_len)
-                union() {
-                    circle(r = r);
-                    polygon([[ -s * d, -d ], [ -s * tip, 0 ], [ -s * d, d ]]);
+                difference() {
+                    union() {
+                        circle(r = r);
+                        polygon([[ -s * d, -d ], [ -s * tip, 0 ], [ -s * d, d ]]);
+                    }
+                    if (truncate_tip > 0) {
+                        clip_w = truncate_tip + 0.5;
+                        translate([ -s * (tip - truncate_tip + clip_w / 2), 0 ])
+                            square([clip_w, dia + 1], center = true);
+                    }
                 }
 }
 
@@ -244,31 +257,67 @@ module tabs_23(extra_xy = 0, z0 = Z_SPLIT_23 - 0.05, h = 0.95) {
 }
 
 // =============================================================================
-// Piece 1: Waveshare_Top_Box
+// Piece 1A: Top_Dress_Cover (Z = 0.00 .. -5.40, prints FACE-DOWN)
 // =============================================================================
-module waveshare_top_box() {
+module top_dress_cover() {
+    sd_cy = (WS_SD_Y0 + WS_SD_Y1) / 2;
+    sd_wy = WS_SD_Y1 - WS_SD_Y0;
+    sd_z_top = WS_SD_Z + WS_SD_H / 2;
+    sd_z_bot = Z_SPLIT_DRESS - 0.20;
+    difference() {
+        rounded_box(CASE_W, CASE_H, abs(Z_SPLIT_DRESS), CORNER_R, 0, CASE_H / 2, Z_SPLIT_DRESS);
+        rounded_box(WS_GLASS_POCKET_W, WS_GLASS_POCKET_H, abs(Z_LIP_TOP) + 0.5,
+                    WS_GLASS_R + 0.2, WS_CX, WS_CY, Z_LIP_TOP);
+        hull() {
+            translate([WS_CX, WS_CY, Z_LIP_TOP])
+                linear_extrude(0.01) square([WS_GLASS_POCKET_W, WS_GLASS_POCKET_H], center = true);
+            translate([WS_CX, WS_CY, Z_LIP_THROAT_TOP])
+                linear_extrude(0.01) square([WS_LIP_OPEN_W, WS_LIP_OPEN_H], center = true);
+        }
+        rounded_box(WS_LIP_OPEN_W, WS_LIP_OPEN_H, Z_LIP_THROAT_TOP - Z_LIP_THROAT_BOT + 0.05,
+                    1.2, WS_CX, WS_CY, Z_LIP_THROAT_BOT);
+        rounded_box(CASE_W - 2 * DRESS_SKIRT_THK, CASE_H - 2 * DRESS_SKIRT_THK,
+                    abs(Z_SPLIT_DRESS - Z_LIP_THROAT_BOT) + 0.5,
+                    max(0.5, CORNER_R - DRESS_SKIRT_THK), 0, CASE_H / 2, Z_SPLIT_DRESS - 0.5);
+        // Open-bottom MicroSD U-notch + shallow fingernail scoop
+        translate([WS_PCBA_W / 2 + 0.5, WS_SD_Y0, sd_z_bot])
+            cube([CASE_W / 2 - WS_PCBA_W / 2, sd_wy, sd_z_top - sd_z_bot]);
+        translate([CASE_W / 2 - 0.85, sd_cy, -4.20])
+            rotate([0, 90, 0])
+                scale([1.30 / 6.25, 1, 1])
+                    cylinder(h = 1.5, r = 6.25);
+    }
+}
+
+// =============================================================================
+// Piece 1B: Waveshare_Support_Frame (Z = -5.40 .. -13.00, prints BACK-DOWN)
+// =============================================================================
+module waveshare_support_frame() {
+    h_frame = abs(Z_SPLIT_12 - Z_SPLIT_DRESS);
     shelf_thk = Z_WS_POST_BOT - Z_SPLIT_12;
+    cav_r = max(0.5, CORNER_R - WALL_SIDE);
     difference() {
         union() {
             difference() {
-                rounded_box(CASE_W, CASE_H, abs(Z_SPLIT_12), CORNER_R, 0, CASE_H / 2, Z_SPLIT_12);
-                rounded_box(WS_GLASS_POCKET_W, WS_GLASS_POCKET_H, abs(Z_LIP_TOP) + 0.5,
-                            WS_GLASS_R + 0.2, WS_CX, WS_CY, Z_LIP_TOP);
-                // 45-deg corbelled zero-pressure lip
-                hull() {
-                    translate([WS_CX, WS_CY, Z_LIP_TOP])
-                        linear_extrude(0.01) square([WS_GLASS_POCKET_W, WS_GLASS_POCKET_H], center = true);
-                    translate([WS_CX, WS_CY, Z_LIP_THROAT_TOP])
-                        linear_extrude(0.01) square([WS_LIP_OPEN_W, WS_LIP_OPEN_H], center = true);
-                }
-                rounded_box(WS_LIP_OPEN_W, WS_LIP_OPEN_H, Z_LIP_THROAT_TOP - Z_LIP_THROAT_BOT + 0.05,
-                            1.2, WS_CX, WS_CY, Z_LIP_THROAT_BOT);
-                rounded_box(CAVITY_W, CAVITY_H, abs(Z_SPLIT_12 - Z_LIP_THROAT_BOT) + 0.5,
-                            max(0.5, CORNER_R - WALL_SIDE), 0, CASE_H / 2, Z_SPLIT_12 - 0.5);
+                rounded_box(CASE_W, CASE_H, h_frame, CORNER_R, 0, CASE_H / 2, Z_SPLIT_12);
+                rounded_box(CAVITY_W, CAVITY_H, h_frame + 1.0, cav_r, 0, CASE_H / 2, Z_SPLIT_12 - 0.5);
             }
-            // Four corner ledges + post capture collars clipped to outer shell
+            // Upward inner alignment lip telescoping into Top_Dress_Cover
+            difference() {
+                rounded_box(CASE_W - 2 * (DRESS_SKIRT_THK + TAB_CLEAR),
+                            CASE_H - 2 * (DRESS_SKIRT_THK + TAB_CLEAR),
+                            DRESS_LIP_H + 0.05,
+                            max(0.5, CORNER_R - DRESS_SKIRT_THK - TAB_CLEAR),
+                            0, CASE_H / 2, Z_SPLIT_DRESS - 0.05);
+                rounded_box(CAVITY_W, CAVITY_H, DRESS_LIP_H + 0.5, cav_r, 0, CASE_H / 2, Z_SPLIT_DRESS - 0.1);
+                translate([25.0, DRESS_LIP_SKIP_SD[0], Z_SPLIT_DRESS - 0.2])
+                    cube([6.0, DRESS_LIP_SKIP_SD[1] - DRESS_LIP_SKIP_SD[0], DRESS_LIP_H + 0.6]);
+                translate([DRESS_LIP_SKIP_USBC[0], -1.0, Z_SPLIT_DRESS - 0.2])
+                    cube([DRESS_LIP_SKIP_USBC[1] - DRESS_LIP_SKIP_USBC[0], 6.0, DRESS_LIP_H + 0.6]);
+            }
+            // Four corner standoff ledges flat on bed + brass-post collars
             intersection() {
-                rounded_box(CASE_W, CASE_H, abs(Z_SPLIT_12) + 2, CORNER_R, 0, CASE_H / 2, Z_SPLIT_12 - 1);
+                rounded_box(CASE_W, CASE_H, h_frame + DRESS_LIP_H + 1, CORNER_R, 0, CASE_H / 2, Z_SPLIT_12 - 0.5);
                 union() {
                     for (p = M2_ALL) {
                         sx = p[0] > 0 ? 1 : -1;
@@ -299,22 +348,18 @@ module waveshare_top_box() {
         }
         csk_through(M2_BR[0], M2_BR[1], Z_SPLIT_12, shelf_thk, HOLE_CLEAR_M2, M2_CSK_HEAD_D, true);
 
-        // Right-wall cutouts (roof gables point -Z_asm for face-down print)
-        teardrop_x_bore(X_IN - 0.5, WALL_SIDE + 1.5, WS_RESET_Y, WS_BTN_Z, WS_BTN_DIA, false);
-        teardrop_x_bore(X_IN - 0.5, WALL_SIDE + 1.5, WS_BOOT_Y, WS_BTN_Z, WS_BTN_DIA, false);
-        gabled_x_slot(WS_PCBA_W / 2 + 0.5, CASE_W / 2 - WS_PCBA_W / 2 + 0.5,
-                      (WS_SD_Y0 + WS_SD_Y1) / 2, WS_SD_Y1 - WS_SD_Y0, WS_SD_Z, WS_SD_H, false);
-        // Outer MicroSD fingernail scoop
-        translate([CASE_W / 2 - 0.85, (WS_SD_Y0 + WS_SD_Y1) / 2, WS_SD_Z])
-            rotate([0, 90, 0])
-                scale([2.30 / 6.25, 1, 1])
-                    cylinder(h = 1.5, r = 6.25);
-        gabled_x_slot(X_IN - 0.5, WALL_SIDE + 1.5, WS_SW1_Y_CTR, WS_SW1_SLOT_W, WS_SW1_Z, WS_SW1_SLOT_H, false);
+        // Right-wall cutouts (+Z roof gables for BACK-DOWN print!)
+        teardrop_x_bore(X_IN - 0.5, WALL_SIDE + 1.5, WS_RESET_Y, WS_BTN_Z, WS_BTN_DIA, true, 0.30);
+        teardrop_x_bore(X_IN - 0.5, WALL_SIDE + 1.5, WS_BOOT_Y, WS_BTN_Z, WS_BTN_DIA, true, 0.30);
+        translate([X_IN - 0.5, WS_SD_Y0, WS_SD_Z - WS_SD_H / 2])
+            cube([WALL_SIDE + 1.5, WS_SD_Y1 - WS_SD_Y0, Z_SPLIT_DRESS - (WS_SD_Z - WS_SD_H / 2) + 0.4]);
+        gabled_x_slot(X_IN - 0.5, WALL_SIDE + 1.5, WS_SW1_Y_CTR, WS_SW1_SLOT_W, WS_SW1_Z, WS_SW1_SLOT_H, true);
 
-        // Bottom 2.8B USB-C cutout
-        gabled_y_slot(WS_USBC_X, WS_USBC_W, -0.5, WALL_BOT + 1.5, WS_USBC_Z, WS_USBC_H, false);
+        // Bottom open-top 2.8B USB-C U-notch
+        translate([WS_USBC_X - WS_USBC_W / 2, -0.5, WS_USBC_Z - WS_USBC_H / 2])
+            cube([WS_USBC_W, WALL_BOT + 1.5, Z_SPLIT_DRESS - (WS_USBC_Z - WS_USBC_H / 2) + 0.4]);
 
-        // Inter-deck alignment recesses
+        // Inter-deck alignment recesses on Z = -13.00
         tabs_12(TAB_CLEAR, Z_SPLIT_12 - 0.05, TAB_RECESS_DEPTH + 0.05);
     }
 }
@@ -571,10 +616,13 @@ module place_on_bed(mode = "back_down") {
 // =============================================================================
 if (PART == "all") {
     e = EXPLODE_MM;
-    translate([0, 0, 1.5 * e]) {
-        color([0.24, 0.28, 0.35]) waveshare_top_box();
+    translate([0, 0, 2.3 * e]) {
+        color([0.19, 0.23, 0.29]) top_dress_cover();
+    }
+    translate([0, 0, 1.3 * e]) {
+        color([0.27, 0.32, 0.39]) waveshare_support_frame();
         color([0.92, 0.48, 0.12]) side_actuators();
-        if (SHOW_HARDWARE) translate([0, 0, 0.4 * e]) hardware_waveshare();
+        if (SHOW_HARDWARE) translate([0, 0, 0.45 * e]) hardware_waveshare();
     }
     translate([0, 0, 0.0]) {
         color([0.32, 0.38, 0.45]) mid_electronics_box();
@@ -595,14 +643,17 @@ if (PART == "all") {
         }
     }
 } else if (PART == "bench_open") {
-    // Open electronics bench inspection: Mid_Electronics_Box + hardware + Battery_Ring beside it
-    translate([-38, 0, 25.5]) {
+    // Open bench inspection: Mid_Electronics_Box, Waveshare_Support_Frame, Top_Dress_Cover
+    translate([-74, 0, 25.5]) {
         color([0.32, 0.38, 0.45]) mid_electronics_box();
         if (SHOW_HARDWARE) hardware_mid();
     }
-    translate([38, 0, 13.0]) {
-        color([0.24, 0.28, 0.35]) waveshare_top_box();
+    translate([0, 0, 13.0]) {
+        color([0.27, 0.32, 0.39]) waveshare_support_frame();
         color([0.92, 0.48, 0.12]) side_actuators();
+    }
+    translate([74, 0, 0.0]) {
+        color([0.19, 0.23, 0.29]) place_on_bed("face_down") top_dress_cover();
     }
 } else if (PART == "rear_covers_compare") {
     // Rear faces UP (+Z) for clear visual inspection of all 3 interchangeable covers
@@ -611,16 +662,19 @@ if (PART == "all") {
     translate([ 74, 0, -37.0]) rotate([0, 180, 0]) color([0.20, 0.42, 0.38]) battery_cover_clip();
     translate([132, 0, -43.0]) rotate([0, 180, 0]) color([0.14, 0.16, 0.19]) belt_clip_arm();
 } else if (PART == "print_plates") {
-    translate([-74,   0,  0.00]) color([0.24, 0.28, 0.35]) place_on_bed("face_down") waveshare_top_box();
-    translate([  0,   0, 25.50]) color([0.32, 0.38, 0.45]) mid_electronics_box();
-    translate([ 74,   0, 37.00]) color([0.18, 0.22, 0.26]) battery_ring();
-    translate([-74, -98, 39.50]) color([0.22, 0.26, 0.32]) battery_cover_flat();
-    translate([  0, -98, -37.00]) color([0.20, 0.36, 0.48]) place_on_bed("face_down") battery_cover_pole();
-    translate([ 74, -98, -37.00]) color([0.20, 0.42, 0.38]) place_on_bed("face_down") battery_cover_clip();
-    translate([182, -92,  7.00]) color([0.14, 0.16, 0.19]) place_on_bed("side_yz") belt_clip_arm();
-    translate([132,  10, 31.05]) color([0.92, 0.48, 0.12]) rotate([0, 90, 0]) side_actuators();
-} else if (PART == "top_box_print") {
-    translate([0, 0, 0]) place_on_bed("face_down") waveshare_top_box();
+    translate([-110,   0,  0.00]) color([0.19, 0.23, 0.29]) place_on_bed("face_down") top_dress_cover();
+    translate([ -36,   0, 13.00]) color([0.27, 0.32, 0.39]) waveshare_support_frame();
+    translate([  38,   0, 25.50]) color([0.32, 0.38, 0.45]) mid_electronics_box();
+    translate([ 112,   0, 37.00]) color([0.18, 0.22, 0.26]) battery_ring();
+    translate([-110, -98, 39.50]) color([0.22, 0.26, 0.32]) battery_cover_flat();
+    translate([ -36, -98, -37.00]) color([0.20, 0.36, 0.48]) place_on_bed("face_down") battery_cover_pole();
+    translate([  38, -98, -37.00]) color([0.20, 0.42, 0.38]) place_on_bed("face_down") battery_cover_clip();
+    translate([ 142, -92,  7.00]) color([0.14, 0.16, 0.19]) place_on_bed("side_yz") belt_clip_arm();
+    translate([ 158,  10, 31.05]) color([0.92, 0.48, 0.12]) rotate([0, 90, 0]) side_actuators();
+} else if (PART == "dress_cover_print") {
+    translate([0, 0, 0]) place_on_bed("face_down") top_dress_cover();
+} else if (PART == "support_frame_print") {
+    translate([0, 0, 13.0]) waveshare_support_frame();
 } else if (PART == "mid_box_print") {
     translate([0, 0, 25.5]) mid_electronics_box();
 } else if (PART == "bat_ring_print") {
@@ -635,8 +689,10 @@ if (PART == "all") {
     translate([0, 0, 7.0]) place_on_bed("side_yz") belt_clip_arm();
 } else if (PART == "actuators_print") {
     translate([0, 0, 31.05]) rotate([0, 90, 0]) side_actuators();
-} else if (PART == "top_box") {
-    waveshare_top_box();
+} else if (PART == "dress_cover") {
+    top_dress_cover();
+} else if (PART == "support_frame") {
+    waveshare_support_frame();
 } else if (PART == "mid_box") {
     mid_electronics_box();
 } else if (PART == "bat_ring") {

@@ -2,6 +2,15 @@
 
 All notable changes to `RTK_Rover_Mini` are documented in this file.
 
+## [v0.3.0] - 2026-12-28
+### Changed
+- **Split `Waveshare_Top_Box` for 100% Support-Free Printing (`[docs/mechanical/cad v1.1.0]`):**
+  - Replaced single `Waveshare_Top_Box` with two support-free parts joining at `Z = -5.40 mm` via a captive `1.30 mm` outer skirt / `1.00 mm` upward inner lip (`0.20 mm` radial clearance):
+    - `Top_Dress_Cover` (`Z = 0.00..-5.40 mm`, `5.86 cm^3`, prints **face-down**): flush bezel, `0.45 mm` air gap below glass, `45-deg` corbelled zero-pressure lip (`50.10 x 68.50 mm`, slips over PCBA and captures beneath glass with zero extra screws), open-bottom `MicroSD` U-notch + shallow fingernail scoop.
+    - `Waveshare_Support_Frame` (`Z = -5.40..-13.00 mm`, `5.86 cm^3`, prints **back-down**): all `4` corner standoff ledges and `BR` `M2` CSK sit dead flat on the build plate, brass-post collars rise upward, `RESET`/`BOOT`/`SW1` gables point `+Z_asm`, `2.8B USB-C` and `MicroSD` bottom skim are open-top U-notches.
+  - Updated `mini_specs.py`, `generate_mini_enclosure.py`, `rtk_rover_mini_enclosure.scad`, `render_mini_previews.py`, `docs/mechanical/cad/README.md`, and all `5` preview renders (`34 / 34` boolean checks at `0.0000 mm^3`, OpenSCAD `Status: NoError` on both split STLs).
+  - Removed obsolete `step/Waveshare_Top_Box.step` and `stl/waveshare_top_box_print.stl`; restored unchanged lower-deck binary exports to keep Git diffs minimal.
+
 ## [v0.2.0] - 2026-12-28
 ### Added
 - **Parametric 5-Piece Enclosure CAD (`[docs/mechanical/cad v1.0.0]`):**

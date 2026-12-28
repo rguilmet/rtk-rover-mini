@@ -1,22 +1,23 @@
-"""Single-source-of-truth parametric dimensions for RTK_Rover_Mini CAD v1.0.0.
+"""Single-source-of-truth parametric dimensions for RTK_Rover_Mini CAD v1.1.0.
 
 Coordinate system (millimeters, right-handed Z-up, front portrait view, USB-C down):
   X: centered [-30.0, +30.0] (+X right, -X left)
   Y: bottom-to-top [0.0, 84.0] (+Y top RF crown, Y = 0.0 bottom UM980 USB-C face)
   Z: Z = 0.00 at front display glass outer face, -Z backward into chassis
 
-Architecture (5-piece modular support-free PETG enclosure):
-  1. Waveshare_Top_Box      (Z =  0.00 .. -13.00, prints face-down on Z = 0.00)
-  2. Mid_Electronics_Box    (Z = -13.00 .. -25.50, prints back-down on Z = -25.50)
-  3. Battery_Ring           (Z = -25.50 .. -37.00, prints back-down on Z = -37.00)
-  4. Battery_Back_Cover_*   (Flat / Pole 1/4"-20 / Clip + Belt_Clip_Arm)
-  5. Side_Actuators         (Captive RESET plunger, BOOT plunger, SW1 slide shuttle)
+Architecture (6-piece modular support-free PETG enclosure):
+  1A. Top_Dress_Cover         (Z =  0.00 ..  -5.40, prints face-down on Z = 0.00)
+  1B. Waveshare_Support_Frame (Z = -5.40 .. -13.00, prints back-down on Z = -13.00)
+  2.  Mid_Electronics_Box     (Z = -13.00 .. -25.50, prints back-down on Z = -25.50)
+  3.  Battery_Ring            (Z = -25.50 .. -37.00, prints back-down on Z = -37.00)
+  4.  Battery_Back_Cover_*    (Flat / Pole 1/4"-20 / Clip + Belt_Clip_Arm)
+  5.  Side_Actuators          (Captive RESET plunger, BOOT plunger, SW1 slide shuttle)
 """
 
 import os
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.0.0"
+__version__ = "v1.1.0"
 
 # ==============================================================================
 # Global Outer Envelope & Wall Standards
@@ -59,8 +60,16 @@ Z_LIP_TOP = Z_GLASS_BACK - Z_LIP_AIR_GAP          # -2.15 (zero adhesive pressur
 Z_LIP_CORBEL_H = 1.70
 Z_LIP_THROAT_TOP = Z_LIP_TOP - Z_LIP_CORBEL_H     # -3.85
 Z_LIP_THROAT_BOT = Z_LIP_THROAT_TOP - 0.40        # -4.25
+Z_SPLIT_DRESS = -5.40                             # Top_Dress_Cover / Support_Frame seam
 Z_WS_POST_BOT = -11.27                            # 1.70 glass + 9.57 behind glass
-Z_SPLIT_12 = -13.00                               # Piece 1 / Piece 2 seam (1.73 shelf)
+Z_SPLIT_12 = -13.00                               # Support_Frame / Mid_Electronics seam
+
+# Captive outer skirt / inner upward lip joining Top_Dress_Cover & Support_Frame
+DRESS_SKIRT_THK = 1.30                            # Outer skirt on dress cover (Z=-4.25..-5.40)
+DRESS_LIP_THK = 1.00                              # Upward lip on support frame (0.20 mm radial clear)
+DRESS_LIP_H = 0.95                                # Z = -5.40 .. -4.45 (0.20 mm below throat)
+DRESS_LIP_SKIP_SD = (29.00, 45.50)                # Omit lip across right-wall MicroSD slot
+DRESS_LIP_SKIP_USBC = (-7.00, 7.00)               # Omit lip across bottom 2.8B USB-C slot
 
 Z_MID_FLOOR_TOP = -23.50                          # 10.50 mm internal electronics bay
 Z_MID_FLOOR_THK = 2.00

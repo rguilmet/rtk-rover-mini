@@ -1,8 +1,8 @@
-"""Render OpenSCAD Manifold preview PNGs for RTK_Rover_Mini CAD v1.0.0.
+"""Render OpenSCAD Manifold preview PNGs for RTK_Rover_Mini CAD v1.1.0.
 
 Discovers openscad.com dynamically (no hardcoded user paths) and renders 5
 high-resolution PNG views into docs/mechanical/cad/previews/ with
---backend=Manifold --hardwarnings.
+--backend=Manifold --hardwarnings --render.
 """
 
 import os
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.0.0"
+__version__ = "v1.1.0"
 
 CAD_DIR = Path(__file__).resolve().parent
 SCAD_PATH = CAD_DIR / "rtk_rover_mini_enclosure.scad"
@@ -78,13 +78,13 @@ def main() -> None:
         (
             "cad_preview_exploded.png",
             "all",
-            "0,42,-18,62,0,38,440",
-            ['COVER_OPT="pole"', "SHOW_HARDWARE=true", "EXPLODE_MM=28"],
+            "0,42,-8,62,0,38,500",
+            ['COVER_OPT="pole"', "SHOW_HARDWARE=true", "EXPLODE_MM=26"],
         ),
         (
             "cad_preview_bench_open.png",
             "bench_open",
-            "0,42,10,48,0,18,280",
+            "0,42,8,48,0,18,400",
             ["SHOW_HARDWARE=true"],
         ),
         (
@@ -102,7 +102,7 @@ def main() -> None:
         (
             "cad_preview_print_plates.png",
             "print_plates",
-            "26,-6,10,46,0,10,560",
+            "16,-6,10,46,0,10,640",
             [],
         ),
     ]

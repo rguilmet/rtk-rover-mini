@@ -1,19 +1,22 @@
 """Generate parametric 3D STEP/STL CAD models and 2D DXF drawings for RTK_Rover_Mini.
 
-5-Piece Modular Support-Free PETG Enclosure (60.0 x 84.0 x 39.5 mm flat envelope):
-  1. Waveshare_Top_Box      : Flush 2.8B drop-in bezel, zero-pressure under-screen lip
-                              (0.45 mm air gap), NO full floor, 4 corner ledges w/
-                              brass-post capture collars, BR M2 flat-head CSK, right-wall
-                              RESET/BOOT/MicroSD+scoop/SW1 cutouts, bottom 2.8B USB-C.
-  2. Mid_Electronics_Box    : 2.0 mm spine housing MJRTK-UM980 (flush bottom USB-C cutout,
-                              4x M2 CSK floor mounts, locating rails clear of IPEX),
-                              TPS63020 elevated cradle, CR2032 C-clip cradle, BAT_SLOT,
-                              top-center SMA-F bulkhead w/ +Z anti-rotation D-flat.
-  3. Battery_Ring           : 11.5 mm perimeter ring for 3000 mAh 1S LiPo (36.4x66.5 bay),
-                              D-profile TL/TR bores, BL bore, BR M2 Ruthex insert pocket.
-  4. Battery_Back_Cover_*   : Interchangeable Flat, Pole (1/4"-20 Ruthex + anti-rotation),
-                              and Clip (2x M2 Ruthex spine + separate Belt_Clip_Arm).
-  5. Side_Actuators         : Captive RESET plunger, BOOT plunger, SW1 slide shuttle.
+6-Piece Modular Support-Free PETG Enclosure (60.0 x 84.0 x 39.5 mm flat envelope):
+  1A. Top_Dress_Cover         : Flush 2.8B bezel (Z=0..-5.40, prints face-down),
+                                zero-pressure under-screen lip (0.45 mm air gap),
+                                1.30 mm outer alignment skirt, MicroSD U-notch + scoop.
+  1B. Waveshare_Support_Frame : Structural M2 frame (Z=-5.40..-13.00, prints back-down),
+                                4 corner standoff ledges flat on bed, brass-post collars,
+                                BR M2 flat-head CSK, upward inner lip, right-wall
+                                RESET/BOOT/SW1 (+Z roof gables), bottom USB-C U-notch.
+  2.  Mid_Electronics_Box     : 2.0 mm spine housing MJRTK-UM980 (flush bottom USB-C cutout,
+                                4x M2 CSK floor mounts, locating rails clear of IPEX),
+                                TPS63020 elevated cradle, CR2032 C-clip cradle, BAT_SLOT,
+                                top-center SMA-F bulkhead w/ +Z anti-rotation D-flat.
+  3.  Battery_Ring            : 11.5 mm perimeter ring for 3000 mAh 1S LiPo (36.4x66.5 bay),
+                                D-profile TL/TR bores, BL bore, BR M2 Ruthex insert pocket.
+  4.  Battery_Back_Cover_*    : Interchangeable Flat, Pole (1/4"-20 Ruthex + anti-rotation),
+                                and Clip (2x M2 Ruthex spine + separate Belt_Clip_Arm).
+  5.  Side_Actuators          : Captive RESET plunger, BOOT plunger, SW1 slide shuttle.
 """
 
 import math
@@ -26,7 +29,7 @@ import ezdxf
 import mini_specs as S
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.0.0"
+__version__ = "v1.1.0"
 
 CAD_DIR = Path(__file__).resolve().parent
 STEP_DIR = CAD_DIR / "step"
@@ -96,10 +99,13 @@ def make_csk_cone_through(cx: float, cy: float, z_min: float, plate_thk: float,
 
 
 def make_teardrop_x_bore(x_start: float, x_len: float, cy: float, z_ctr: float,
-                         dia: float, peak_at_plus_z: bool = False) -> cq.Workplane:
+                         dia: float, peak_at_plus_z: bool = False,
+                         truncate_tip: float = 0.0) -> cq.Workplane:
     """Create a horizontal X-axis circular bore with 45-deg teardrop roof gable.
 
-    peak_at_plus_z=False points the roof toward -Z_asm (UP when printing face-down).
+    peak_at_plus_z=True points the roof toward +Z_asm (UP when printing back-down).
+    truncate_tip clips the sharp apex by truncate_tip mm to keep outer wall margin
+    while leaving only a tiny (< 0.9 mm) support-free bridge at the top.
     """
     r = dia / 2.0
     sign = 1.0 if peak_at_plus_z else -1.0
@@ -124,6 +130,25 @@ def make_teardrop_x_bore(x_start: float, x_len: float, cy: float, z_ctr: float,
         .close()
         .extrude(x_len)
     )
+    if truncate_tip > 0.0:
+        clip_h = truncate_tip + 0.5
+        if peak_at_plus_z:
+            clip = (
+                cq.Workplane("YZ")
+                .workplane(offset=x_start - 0.1)
+                .center(cy, z_ctr + tip - truncate_tip + clip_h / 2.0)
+                .rect(dia + 1.0, clip_h)
+                .extrude(x_len + 0.2)
+            )
+        else:
+            clip = (
+                cq.Workplane("YZ")
+                .workplane(offset=x_start - 0.1)
+                .center(cy, z_ctr - tip + truncate_tip - clip_h / 2.0)
+                .rect(dia + 1.0, clip_h)
+                .extrude(x_len + 0.2)
+            )
+        peak = peak.cut(clip)
     return bore.union(peak)
 
 
@@ -265,12 +290,12 @@ def _tab_specs_23() -> list[tuple[float, float, float, float]]:
 
 
 # ==============================================================================
-# Piece 1: Waveshare_Top_Box (Z = 0.00 .. -13.00, prints face-down on Z = 0.00)
+# Piece 1A: Top_Dress_Cover (Z = 0.00 .. -5.40, prints FACE-DOWN on Z = 0.00)
 # ==============================================================================
-def build_waveshare_top_box() -> cq.Workplane:
-    h_box = abs(S.Z_SPLIT_12)  # 13.00
-    body = make_rounded_box(S.CASE_W, S.CASE_H, h_box, S.CORNER_R,
-                            cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_12)
+def build_top_dress_cover() -> cq.Workplane:
+    h_dress = abs(S.Z_SPLIT_DRESS)  # 5.40
+    body = make_rounded_box(S.CASE_W, S.CASE_H, h_dress, S.CORNER_R,
+                            cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_DRESS)
 
     # Outer front edge micro-chamfer for clean hand feel (0.4 mm)
     body = body.faces(">Z").edges().chamfer(0.40)
@@ -283,8 +308,7 @@ def build_waveshare_top_box() -> cq.Workplane:
     body = body.cut(glass_pocket)
 
     # 2. 45-deg corbelled zero-pressure under-screen lip (Z = -2.15 .. -3.85)
-    #    Loft narrows from glass pocket (53.50 x 71.90) down to lip opening (50.10 x 68.50).
-    #    In face-down print orientation (-Z UP), narrowing upward is a 45-deg support-free corbel.
+    #    In face-down print orientation (-Z UP), narrowing upward is 45-deg support-free.
     corbel = (
         cq.Workplane("XY")
         .workplane(offset=S.Z_LIP_TOP)
@@ -303,21 +327,93 @@ def build_waveshare_top_box() -> cq.Workplane:
     )
     body = body.cut(throat)
 
-    # 4. Main open interior cavity (Z = -4.25 .. -13.00, NO full floor!)
+    # 4. Lower skirt rabbet interior (Z = -5.40 .. -4.25, leaves 1.30 mm outer skirt)
+    rabbet_w = S.CASE_W - 2.0 * S.DRESS_SKIRT_THK   # 57.40
+    rabbet_h = S.CASE_H - 2.0 * S.DRESS_SKIRT_THK   # 81.40
+    rabbet_r = max(0.5, S.CORNER_R - S.DRESS_SKIRT_THK)  # 3.20
+    rabbet = make_rounded_box(
+        rabbet_w, rabbet_h, abs(S.Z_SPLIT_DRESS - S.Z_LIP_THROAT_BOT) + 0.5,
+        radius=rabbet_r, cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_DRESS - 0.5,
+    )
+    body = body.cut(rabbet)
+
+    # 5. Right-wall open-bottom MicroSD U-notch (Y = 30.50..44.00, Z = -5.60..-3.60)
+    sd_cy = (S.WS_SD_Y0 + S.WS_SD_Y1) / 2.0
+    sd_wy = S.WS_SD_Y1 - S.WS_SD_Y0
+    sd_z_top = S.WS_SD_Z_CTR + S.WS_SD_H / 2.0   # -3.60
+    sd_z_bot = S.Z_SPLIT_DRESS - 0.20            # -5.60 (open bottom on dress cover)
+    sd_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=sd_z_bot)
+        .center((S.WS_PCBA_W / 2.0 + 0.5 + S.CASE_W / 2.0 + 0.5) / 2.0, sd_cy)
+        .rect(S.CASE_W / 2.0 - S.WS_PCBA_W / 2.0, sd_wy)
+        .extrude(sd_z_top - sd_z_bot)
+    )
+    body = body.cut(sd_cut)
+
+    #    Outer MicroSD fingernail scoop on +X wall (support-free shallow arc)
+    sd_scoop = (
+        cq.Workplane("YZ")
+        .workplane(offset=S.CASE_W / 2.0 - 0.85)
+        .center(sd_cy, -4.20)
+        .ellipse(sd_wy / 2.0 - 0.5, 1.30)
+        .extrude(1.50)
+    )
+    body = body.cut(sd_scoop)
+
+    return body
+
+
+# ==============================================================================
+# Piece 1B: Waveshare_Support_Frame (Z = -5.40 .. -13.00, prints BACK-DOWN)
+# ==============================================================================
+def build_waveshare_support_frame() -> cq.Workplane:
+    h_frame = abs(S.Z_SPLIT_12 - S.Z_SPLIT_DRESS)  # 7.60
+    body = make_rounded_box(S.CASE_W, S.CASE_H, h_frame, S.CORNER_R,
+                            cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_12)
+
     cav_r = max(0.5, S.CORNER_R - S.WALL_SIDE)
     cavity = make_rounded_box(
-        S.CAVITY_W, S.CAVITY_H, abs(S.Z_SPLIT_12 - S.Z_LIP_THROAT_BOT) + 0.5,
+        S.CAVITY_W, S.CAVITY_H, h_frame + 1.0,
         radius=cav_r, cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_12 - 0.5,
     )
     body = body.cut(cavity)
 
-    # 5. Four corner standoff landing ledges (Z = -11.27 .. -13.00, 1.73 mm thick)
-    #    Each bridges cleanly from the perimeter walls to capture the Dia 4.00 mm brass post.
+    # 1. Upward inner alignment lip (Z = -5.40 .. -4.45) telescoping into Top_Dress_Cover
+    lip_outer_w = S.CASE_W - 2.0 * (S.DRESS_SKIRT_THK + S.TAB_CLEAR)  # 57.00
+    lip_outer_h = S.CASE_H - 2.0 * (S.DRESS_SKIRT_THK + S.TAB_CLEAR)  # 81.00
+    lip_outer_r = max(0.5, S.CORNER_R - S.DRESS_SKIRT_THK - S.TAB_CLEAR)  # 3.00
+    lip_ring = make_rounded_box(
+        lip_outer_w, lip_outer_h, S.DRESS_LIP_H + 0.05,
+        radius=lip_outer_r, cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_DRESS - 0.05,
+    )
+    lip_cav = make_rounded_box(
+        S.CAVITY_W, S.CAVITY_H, S.DRESS_LIP_H + 0.50,
+        radius=cav_r, cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_DRESS - 0.10,
+    )
+    lip = lip_ring.cut(lip_cav)
+    # Omit lip across right-wall MicroSD and bottom 2.8B USB-C openings
+    sd_lip_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_DRESS - 0.20)
+        .center(28.0, (S.DRESS_LIP_SKIP_SD[0] + S.DRESS_LIP_SKIP_SD[1]) / 2.0)
+        .rect(6.0, S.DRESS_LIP_SKIP_SD[1] - S.DRESS_LIP_SKIP_SD[0])
+        .extrude(S.DRESS_LIP_H + 0.60)
+    )
+    usbc_lip_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_DRESS - 0.20)
+        .center(S.WS_USBC_X, 2.0)
+        .rect(S.DRESS_LIP_SKIP_USBC[1] - S.DRESS_LIP_SKIP_USBC[0], 6.0)
+        .extrude(S.DRESS_LIP_H + 0.60)
+    )
+    body = body.union(lip.cut(sd_lip_cut).cut(usbc_lip_cut))
+
+    # 2. Four corner standoff landing ledges (Z = -13.00 .. -11.27, FLAT on print bed!)
     shelf_thk = S.Z_WS_POST_BOT - S.Z_SPLIT_12  # 1.73
     for px, py in S.M2_POSTS_ALL:
         sx = 1.0 if px > 0 else -1.0
         sy = 1.0 if py > S.WS_CY else -1.0
-        # Rectangular pad from post center out past inner wall to fuse cleanly
         x_in = px - sx * 3.60
         x_out = sx * (S.X_IN + 0.60)
         y_in = py - sy * 3.60
@@ -329,7 +425,6 @@ def build_waveshare_top_box() -> cq.Workplane:
             .rect(abs(x_out - x_in), abs(y_out - y_in))
             .extrude(shelf_thk)
         )
-        # Round the interior corner of the ledge softly with a cylindrical boss
         boss = (
             cq.Workplane("XY")
             .workplane(offset=S.Z_SPLIT_12)
@@ -337,7 +432,6 @@ def build_waveshare_top_box() -> cq.Workplane:
             .circle(3.80)
             .extrude(shelf_thk)
         )
-        # Brass-post capture collar rising +Z above shelf (Z = -11.27 .. -10.37)
         collar = (
             cq.Workplane("XY")
             .workplane(offset=S.Z_WS_POST_BOT)
@@ -347,9 +441,10 @@ def build_waveshare_top_box() -> cq.Workplane:
         )
         body = body.union(ledge).union(boss).union(collar)
 
-    # Re-trim any ledge overhang outside outer perimeter just in case
-    outer_clip = make_rounded_box(S.CASE_W, S.CASE_H, h_box + 2.0, S.CORNER_R,
-                                  cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_12 - 1.0)
+    # Re-trim any ledge overhang outside outer perimeter
+    outer_clip = make_rounded_box(S.CASE_W, S.CASE_H, h_frame + S.DRESS_LIP_H + 1.0,
+                                  S.CORNER_R, cx=0.0, cy=S.CASE_H / 2.0,
+                                  z_min=S.Z_SPLIT_12 - 0.5)
     body = body.intersect(outer_clip)
 
     # Cut post-collar ID bores (Dia 4.40 mm for Dia 4.00 mm brass posts)
@@ -363,9 +458,7 @@ def build_waveshare_top_box() -> cq.Workplane:
         )
         body = body.cut(id_bore)
 
-    # Cut fastener holes in corner ledges:
-    #   TL, TR, BL: plain Dia 2.30 mm M2 through-holes
-    #   BR: 45-deg flat-head M2 CSK from Z = -13.00 upward (support-free in face-down print)
+    # TL, TR, BL: Dia 2.30 mm M2 through-holes; BR: 45-deg M2 CSK from Z = -13.00 upward
     for px, py in S.M2_POSTS_STACK:
         hole = (
             cq.Workplane("XY")
@@ -382,44 +475,48 @@ def build_waveshare_top_box() -> cq.Workplane:
                               S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D, cone_at_z_min=True)
     )
 
-    # 6. Right-wall cutouts (+X; peak_at_plus_z=False for face-down print!)
-    #    RESET & BOOT circular button bores
+    # 3. Right-wall cutouts (+X; peak_at_plus_z=True for BACK-DOWN print!)
+    #    RESET & BOOT truncated teardrop bores (leaves >= 0.77 mm outer wall below -5.40)
     body = body.cut(make_teardrop_x_bore(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
                                          S.WS_RESET_Y, S.WS_BTN_Z_CTR,
-                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=False))
+                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=True,
+                                         truncate_tip=0.30))
     body = body.cut(make_teardrop_x_bore(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
                                          S.WS_BOOT_Y, S.WS_BTN_Z_CTR,
-                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=False))
+                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=True,
+                                         truncate_tip=0.30))
 
-    #    MicroSD slot: cut cleanly through wall AND right-side under-screen lip
+    #    Shallow open-top MicroSD bottom skim U-notch (Z = -5.80 .. -5.40)
     sd_cy = (S.WS_SD_Y0 + S.WS_SD_Y1) / 2.0
     sd_wy = S.WS_SD_Y1 - S.WS_SD_Y0
-    body = body.cut(make_gabled_x_slot(S.WS_PCBA_W / 2.0 + 0.5, S.CASE_W / 2.0 - S.WS_PCBA_W / 2.0 + 0.5,
-                                       sd_cy, sd_wy, S.WS_SD_Z_CTR, S.WS_SD_H,
-                                       peak_at_plus_z=False))
-    #    Outer MicroSD fingernail scoop on +X wall
-    sd_scoop = (
-        cq.Workplane("YZ")
-        .workplane(offset=S.CASE_W / 2.0 - 0.85)
-        .center(sd_cy, S.WS_SD_Z_CTR)
-        .ellipse(sd_wy / 2.0 - 0.5, 2.30)
-        .extrude(1.50)
+    sd_z_bot = S.WS_SD_Z_CTR - S.WS_SD_H / 2.0  # -5.80
+    sd_rim_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=sd_z_bot)
+        .center(S.X_IN + S.WALL_SIDE / 2.0, sd_cy)
+        .rect(S.WALL_SIDE + 1.5, sd_wy)
+        .extrude(S.Z_SPLIT_DRESS - sd_z_bot + 0.40)
     )
-    body = body.cut(sd_scoop)
+    body = body.cut(sd_rim_cut)
 
-    #    Onboard SW1 slide switch slot
+    #    Onboard SW1 slide switch slot (gabled +Z_asm for back-down print)
     body = body.cut(make_gabled_x_slot(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
                                        S.WS_SW1_Y_CTR, S.WS_SW1_SLOT_W,
                                        S.WS_SW1_Z_CTR, S.WS_SW1_SLOT_H,
-                                       peak_at_plus_z=False))
+                                       peak_at_plus_z=True))
 
-    # 7. Bottom-wall 2.8B USB-C cutout (-Y; peak_at_plus_z=False for face-down print!)
-    body = body.cut(make_gabled_y_slot(S.WS_USBC_X, S.WS_USBC_W,
-                                       -0.5, S.WALL_BOT + 1.5,
-                                       S.WS_USBC_Z_CTR, S.WS_USBC_H,
-                                       peak_at_plus_z=False))
+    # 4. Bottom-wall 2.8B USB-C open-top U-notch (-Y; Z = -11.90 .. -5.40)
+    usbc_z_bot = S.WS_USBC_Z_CTR - S.WS_USBC_H / 2.0  # -11.90
+    usbc_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=usbc_z_bot)
+        .center(S.WS_USBC_X, S.WALL_BOT / 2.0)
+        .rect(S.WS_USBC_W, S.WALL_BOT + 1.5)
+        .extrude(S.Z_SPLIT_DRESS - usbc_z_bot + 0.40)
+    )
+    body = body.cut(usbc_cut)
 
-    # 8. Inter-deck alignment step recesses on Z = -13.00 (receiving Piece 2 upward tabs)
+    # 5. Inter-deck alignment step recesses on Z = -13.00 (receiving Piece 2 upward tabs)
     for cx, cy, wx, wy in _tab_specs_12():
         rec = (
             cq.Workplane("XY")
@@ -1108,7 +1205,8 @@ def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
         expected = 3 if name == "Side_Actuators" else 1
         assert n_solids == expected, f"{name}: expected {expected} solid(s), got {n_solids}"
         bb = shp.val().BoundingBox()
-        if name in ("Waveshare_Top_Box", "Mid_Electronics_Box", "Battery_Ring",
+        if name in ("Top_Dress_Cover", "Waveshare_Support_Frame",
+                    "Mid_Electronics_Box", "Battery_Ring",
                     "Battery_Back_Cover_Flat"):
             assert abs(bb.xmin + S.CASE_W / 2.0) < 0.05, f"{name} xmin={bb.xmin:.3f}"
             assert abs(bb.xmax - S.CASE_W / 2.0) < 0.05, f"{name} xmax={bb.xmax:.3f}"
@@ -1122,14 +1220,17 @@ def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
 
     print("\n--- [2/3] Printed Part vs Printed Part Interference Audit ---")
     printed_pairs = [
-        ("Waveshare_Top_Box", "Mid_Electronics_Box"),
-        ("Waveshare_Top_Box", "Battery_Ring"),
+        ("Top_Dress_Cover", "Waveshare_Support_Frame"),
+        ("Top_Dress_Cover", "Mid_Electronics_Box"),
+        ("Top_Dress_Cover", "Side_Actuators"),
+        ("Waveshare_Support_Frame", "Mid_Electronics_Box"),
+        ("Waveshare_Support_Frame", "Battery_Ring"),
         ("Mid_Electronics_Box", "Battery_Ring"),
         ("Battery_Ring", "Battery_Back_Cover_Flat"),
         ("Battery_Ring", "Battery_Back_Cover_Pole"),
         ("Battery_Ring", "Battery_Back_Cover_Clip"),
         ("Battery_Back_Cover_Clip", "Belt_Clip_Arm"),
-        ("Waveshare_Top_Box", "Side_Actuators"),
+        ("Waveshare_Support_Frame", "Side_Actuators"),
         ("Mid_Electronics_Box", "Side_Actuators"),
         ("Battery_Ring", "Side_Actuators"),
     ]
@@ -1141,13 +1242,14 @@ def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
 
     print("\n--- [3/3] Printed Enclosure vs Parametric REF_* Hardware Audit ---")
     ref_pairs = [
-        ("Waveshare_Top_Box", "waveshare_28b"),
+        ("Top_Dress_Cover", "waveshare_28b"),
+        ("Waveshare_Support_Frame", "waveshare_28b"),
         ("Mid_Electronics_Box", "waveshare_28b"),
         ("Side_Actuators", "waveshare_28b"),
         ("Mid_Electronics_Box", "um980"),
-        ("Waveshare_Top_Box", "um980"),
+        ("Waveshare_Support_Frame", "um980"),
         ("Mid_Electronics_Box", "tps63020"),
-        ("Waveshare_Top_Box", "tps63020"),
+        ("Waveshare_Support_Frame", "tps63020"),
         ("Mid_Electronics_Box", "cr2032"),
         ("Mid_Electronics_Box", "sma"),
         ("Battery_Ring", "lipo_3000"),
@@ -1260,7 +1362,8 @@ def main() -> None:
 
     print(f"Building parametric RTK_Rover_Mini {__version__} enclosure parts...")
     parts = {
-        "Waveshare_Top_Box":       build_waveshare_top_box(),
+        "Top_Dress_Cover":         build_top_dress_cover(),
+        "Waveshare_Support_Frame": build_waveshare_support_frame(),
         "Mid_Electronics_Box":     build_mid_electronics_box(),
         "Battery_Ring":            build_battery_ring(),
         "Battery_Back_Cover_Flat": build_battery_cover_flat(),
@@ -1282,7 +1385,8 @@ def main() -> None:
         print(f"  Exported STEP -> {step_path.name}")
 
     stl_map = [
-        ("Waveshare_Top_Box",       "waveshare_top_box_print.stl",       "face_down"),
+        ("Top_Dress_Cover",         "top_dress_cover_print.stl",         "face_down"),
+        ("Waveshare_Support_Frame", "waveshare_support_frame_print.stl", "back_down"),
         ("Mid_Electronics_Box",     "mid_electronics_box_print.stl",     "back_down"),
         ("Battery_Ring",            "battery_ring_print.stl",            "back_down"),
         ("Battery_Back_Cover_Flat", "battery_cover_flat_print.stl",      "back_down"),
@@ -1309,11 +1413,12 @@ def main() -> None:
     for v_name, cover_parts in variants:
         assy = cq.Assembly(name=f"RTK_Rover_Mini_Assembly_{v_name}")
         base_parts = [
-            ("Waveshare_Top_Box",   cq.Color(0.22, 0.26, 0.32, 0.96)),
-            ("Mid_Electronics_Box", cq.Color(0.28, 0.33, 0.40, 1.0)),
-            ("Battery_Ring",        cq.Color(0.16, 0.20, 0.24, 1.0)),
+            ("Top_Dress_Cover",         cq.Color(0.20, 0.24, 0.30, 0.96)),
+            ("Waveshare_Support_Frame", cq.Color(0.26, 0.31, 0.38, 1.0)),
+            ("Mid_Electronics_Box",     cq.Color(0.28, 0.33, 0.40, 1.0)),
+            ("Battery_Ring",            cq.Color(0.16, 0.20, 0.24, 1.0)),
             *cover_parts,
-            ("Side_Actuators",      cq.Color(0.92, 0.48, 0.12, 1.0)),
+            ("Side_Actuators",          cq.Color(0.92, 0.48, 0.12, 1.0)),
         ]
         for pname, color in base_parts:
             assy.add(parts[pname], name=pname, color=color)
