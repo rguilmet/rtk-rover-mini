@@ -29,12 +29,17 @@ import ezdxf
 import mini_specs as S
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.1.0"
+__version__ = "v1.1.1"
 
 CAD_DIR = Path(__file__).resolve().parent
 STEP_DIR = CAD_DIR / "step"
 STL_DIR = CAD_DIR / "stl"
 DXF_DIR = CAD_DIR / "dxf"
+
+REF_FILES = {
+    "coin_cell": STEP_DIR / "REF-coin-cell.stp",
+    "sma": STEP_DIR / "REF-sma-female-gnss-connector.stp",
+}
 
 
 # ==============================================================================
@@ -635,14 +640,14 @@ def build_mid_electronics_box() -> cq.Workplane:
         .extrude(S.RTC_CRADLE_H + 0.5)
     )
     c_ring = c_outer.cut(c_inner)
-    # Cut 10.0 mm wide wire-exit gap angled toward (-X, +Y) (135 deg)
+    # Cut 13.0 mm wide shrink-boot exit gap aligned with real REF-coin-cell.stp tail
     gap = (
         cq.Workplane("XY")
         .workplane(offset=S.Z_MID_FLOOR_TOP - 0.1)
         .center(S.RTC_CX, S.RTC_CY)
-        .transformed(rotate=(0, 0, 135))
+        .transformed(rotate=(0, 0, S.RTC_GAP_ANGLE_DEG))
         .center(S.RTC_CRADLE_OD / 2.0, 0.0)
-        .rect(8.0, 10.0)
+        .rect(10.0, S.RTC_GAP_WIDTH)
         .extrude(S.RTC_CRADLE_H + 0.5)
     )
     body = body.union(c_ring.cut(gap))
@@ -1139,28 +1144,26 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
         .extrude(S.TPS_Z_THK)
     )
 
-    # 4. CR2032 wrapped coin cell
+    # 4. CR2032 wrapped coin cell (real REF-coin-cell.stp)
+    cc = cq.importers.importStep(str(REF_FILES["coin_cell"]))
+    cc_bb = cc.val().BoundingBox()
     cr2032 = (
-        cq.Workplane("XY")
-        .workplane(offset=S.Z_MID_FLOOR_TOP)
-        .center(S.RTC_CX, S.RTC_CY)
-        .circle(S.RTC_CELL_DIA / 2.0)
-        .extrude(S.RTC_CELL_H)
+        cc.translate((-21.094, -43.404, -cc_bb.zmin))
+        .rotate((0, 0, 0), (0, 0, 1), S.RTC_BOOT_ROT_DEG)
+        .translate((S.RTC_CX, S.RTC_CY, S.Z_MID_FLOOR_TOP))
     )
 
-    # 5. SMA-F bulkhead flange (D-flat threaded barrel matching bore + outer hex nut)
-    sma_barrel = make_sma_dflat_y_bore(
-        S.SMA_X, S.CASE_H + 0.1, 11.0, S.SMA_Z,
-        S.SMA_BORE_DIA - 0.30, S.SMA_FLAT - 0.25, flat_at_plus_z=True,
+    # 5. SMA-F bulkhead flange (real REF-sma-female-gnss-connector.stp)
+    sma_raw = cq.importers.importStep(str(REF_FILES["sma"]))
+    smabb = sma_raw.val().BoundingBox()
+    sma_cx = 0.5 * (smabb.xmin + smabb.xmax)
+    sma_cy = 0.5 * (smabb.ymin + smabb.ymax)
+    sma = (
+        sma_raw.translate((-sma_cx, -sma_cy, -2.0))
+        .rotate((0, 0, 0), (1, 0, 0), -90)
+        .rotate((0, 0, 0), (0, 1, 0), 180)
+        .translate((S.SMA_X, S.CASE_H - S.SMA_PAD_THK, S.SMA_Z))
     )
-    sma_hex = (
-        cq.Workplane("XZ")
-        .workplane(offset=-(S.CASE_H + 0.1))
-        .center(S.SMA_X, S.SMA_Z)
-        .polygon(6, 9.2)
-        .extrude(-3.2)
-    )
-    sma = sma_barrel.union(sma_hex)
 
     # 6. 3000 mAh 1S protected LiPo pouch cell
     lipo = make_rounded_box(S.BAT_CELL_W, S.BAT_CELL_H, S.BAT_CELL_THK, 1.5,

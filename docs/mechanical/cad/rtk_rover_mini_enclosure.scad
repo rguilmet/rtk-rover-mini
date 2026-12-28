@@ -1,6 +1,6 @@
 // =============================================================================
-// RTK_Rover_Mini 6-Piece Enclosure v1.1.0 (PETG Support-Free)
-// Parametric OpenSCAD Manifold mirror of mini_specs.py v1.1.0
+// RTK_Rover_Mini 6-Piece Enclosure v1.1.1 (PETG Support-Free)
+// Parametric OpenSCAD Manifold mirror of mini_specs.py v1.1.1
 // Coordinate origin: X = [-30..+30], Y = [0..84], Z = 0 front glass (-Z rear)
 // Units: millimeters (mm)
 // =============================================================================
@@ -100,8 +100,9 @@ TPS_W = 18.00; TPS_H = 26.00; TPS_Z_THK = 5.00;
 TPS_CX = -14.50; TPS_CY = 53.50; TPS_CRADLE_H = 1.00;
 
 RTC_CELL_DIA = 21.50; RTC_CELL_H = 4.00;
-RTC_CX = -14.60; RTC_CY = 27.60;
+RTC_CX = -14.20; RTC_CY = 28.00;
 RTC_CRADLE_ID = 22.30; RTC_CRADLE_OD = 24.30; RTC_CRADLE_H = 3.80;
+RTC_BOOT_ROT_DEG = 15.0; RTC_GAP_ANGLE = 285.0; RTC_GAP_W = 13.00;
 
 BAT_SLOT_CX = -9.50; BAT_SLOT_CY = 7.00; BAT_SLOT_W = 12.00; BAT_SLOT_H = 6.00;
 
@@ -412,9 +413,9 @@ module mid_electronics_box() {
                     translate([RTC_CX, RTC_CY, Z_MID_FLOOR_TOP - 0.1])
                         cylinder(h = RTC_CRADLE_H + 0.5, d = RTC_CRADLE_ID);
                     translate([RTC_CX, RTC_CY, Z_MID_FLOOR_TOP - 0.1])
-                        rotate([0, 0, 135])
-                            translate([RTC_CRADLE_OD / 2 - 4, -5, 0])
-                                cube([8, 10, RTC_CRADLE_H + 0.5]);
+                        rotate([0, 0, RTC_GAP_ANGLE])
+                            translate([RTC_CRADLE_OD / 2 - 5, -RTC_GAP_W / 2, 0])
+                                cube([10, RTC_GAP_W, RTC_CRADLE_H + 0.5]);
                 }
                 // Upward alignment tabs
                 tabs_12(0, Z_SPLIT_12 - 0.05, TAB_H + 0.05);
@@ -590,7 +591,12 @@ module hardware_waveshare() {
 module hardware_mid() {
     color([0.14, 0.15, 0.18]) rounded_box(UM_W, UM_H, UM_Z_THK, 1.0, UM_CX, UM_CY, Z_MID_FLOOR_TOP);
     color([0.14, 0.32, 0.62]) translate([TPS_CX - TPS_W / 2, TPS_CY - TPS_H / 2, Z_MID_FLOOR_TOP + TPS_CRADLE_H]) cube([TPS_W, TPS_H, TPS_Z_THK]);
-    color([0.88, 0.74, 0.14]) translate([RTC_CX, RTC_CY, Z_MID_FLOOR_TOP]) cylinder(h = RTC_CELL_H, d = RTC_CELL_DIA);
+    color([0.88, 0.74, 0.14]) translate([RTC_CX, RTC_CY, Z_MID_FLOOR_TOP]) {
+        cylinder(h = RTC_CELL_H, d = RTC_CELL_DIA);
+        rotate([0, 0, RTC_BOOT_ROT_DEG])
+            translate([-5.75, -16.75, 0])
+                cube([11.50, 8.50, RTC_CELL_H]);
+    }
     color([0.85, 0.68, 0.20]) translate([SMA_X, CASE_H + 0.1, SMA_Z]) rotate([-90, 0, 0]) cylinder(h = 9.0, d = 6.2, $fn = 6);
 }
 

@@ -1,6 +1,6 @@
-# RTK_Rover_Mini Parametric Enclosure CAD (`CAD v1.1.0`)
+# RTK_Rover_Mini Parametric Enclosure CAD (`CAD v1.1.1`)
 
-**CAD Version:** `v1.1.0`  
+**CAD Version:** `v1.1.1`  
 **Date:** December 28, 2026  
 **Architecture:** **6-Piece Modular Support-Free Enclosure** (`Top_Dress_Cover` + `Waveshare_Support_Frame` + `Mid_Electronics_Box` + `Battery_Ring` + interchangeable `Battery_Back_Cover` + `Side_Actuators`)  
 **Outer Envelope (Flat Cover):** `60.0 x 84.0 x 39.5 mm` (`R4.5 mm` corners, `2.5 mm` perimeter walls)  
@@ -44,10 +44,13 @@ In `CAD v1.0.0`, the single `Waveshare_Top_Box` printed face-down (`Z = 0.00`), 
   * `Y`: bottom-to-top `[0.00, 84.00]` (`+Y` top RF crown, `Y = 0.00` flush `UM980 USB-C` wall)
   * `Z`: `Z = 0.00 mm` at front display glass face, `-Z` backward into chassis (`Z = -39.50 mm` rear of flat cover)
 * **Source Scripts (Single Source of Truth):**
-  * [`mini_specs.py`](mini_specs.py) (`v1.1.0`): Parametric datums, caliper measurements, tolerances, split/lip specs, Ruthex pocket specs.
-  * [`generate_mini_enclosure.py`](generate_mini_enclosure.py) (`v1.1.0`): CadQuery `2.8.0` B-Rep generator, automated manifold & `0.0000 mm^3` boolean collision auditor, STEP AP214 / STL / R2010 DXF exporter.
-  * [`rtk_rover_mini_enclosure.scad`](rtk_rover_mini_enclosure.scad) (`v1.1.0`): OpenSCAD Manifold parametric mirror (`PART`, `COVER_OPT`, `SHOW_HARDWARE`, `EXPLODE_MM`).
-  * [`render_mini_previews.py`](render_mini_previews.py) (`v1.1.0`): Automated OpenSCAD Manifold `--hardwarnings --render` preview generator.
+  * [`mini_specs.py`](mini_specs.py) (`v1.1.1`): Parametric datums, caliper measurements, tolerances, split/lip specs, CR2032 boot orientation, Ruthex pocket specs.
+  * [`generate_mini_enclosure.py`](generate_mini_enclosure.py) (`v1.1.1`): CadQuery `2.8.0` B-Rep generator, automated manifold & `0.0000 mm^3` boolean collision auditor (using real `REF-coin-cell.stp` and `REF-sma-female-gnss-connector.stp`), STEP AP214 / STL / R2010 DXF exporter.
+  * [`rtk_rover_mini_enclosure.scad`](rtk_rover_mini_enclosure.scad) (`v1.1.1`): OpenSCAD Manifold parametric mirror (`PART`, `COVER_OPT`, `SHOW_HARDWARE`, `EXPLODE_MM`).
+  * [`render_mini_previews.py`](render_mini_previews.py) (`v1.1.1`): Automated OpenSCAD Manifold `--hardwarnings --render` preview generator.
+* **Read-Only Hardware Reference STEP Models (`step/REF-*.stp`):**
+  * `step/REF-coin-cell.stp`: Wrapped `CR2032` RTC coin cell (`Dia 21.50 x 4.00 mm` + `11.50 mm` shrink-boot wire tail; rotated `15 deg` exiting the `285 deg` / `13.0 mm` C-clip gap).
+  * `step/REF-sma-female-gnss-connector.stp`: `SMA-F` bulkhead connector (`9.50 x 9.50 x 23.00 mm`, renamed from `RTK_Rover`'s `REF-sma-female-lora-connector.stp`; `180 deg` Y-rotated to match the `+Z` anti-rotation D-flat).
 
 ---
 
@@ -59,7 +62,7 @@ Values below are measured directly from CadQuery `2.8.0` B-Rep solids (`100%` so
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | 1A | `Top_Dress_Cover` | `step/Top_Dress_Cover.step` / `stl/top_dress_cover_print.stl` | 1 | `5.86` | `7.4` | **Face-down** (`Z = 0.00` on bed, `-Z` UP) |
 | 1B | `Waveshare_Support_Frame` | `step/Waveshare_Support_Frame.step` / `stl/waveshare_support_frame_print.stl` | 1 | `5.86` | `7.4` | **Back-down** (`Z = -13.00` on bed, `+Z` UP) |
-| 2 | `Mid_Electronics_Box` | `step/Mid_Electronics_Box.step` / `stl/mid_electronics_box_print.stl` | 1 | `19.44` | `24.7` | **Back-down** (`Z = -25.50` on bed, `+Z` UP) |
+| 2 | `Mid_Electronics_Box` | `step/Mid_Electronics_Box.step` / `stl/mid_electronics_box_print.stl` | 1 | `19.43` | `24.7` | **Back-down** (`Z = -25.50` on bed, `+Z` UP) |
 | 3 | `Battery_Ring` | `step/Battery_Ring.step` / `stl/battery_ring_print.stl` | 1 | `11.66` | `14.8` | **Back-down** (`Z = -37.00` on bed, `+Z` UP) |
 | 4A | `Battery_Back_Cover_Flat` | `step/Battery_Back_Cover_Flat.step` / `stl/battery_cover_flat_print.stl` | 1 | `12.47` | `15.8` | **Back-down** (`Z = -39.50` on bed, `+Z` UP) |
 | 4B | `Battery_Back_Cover_Pole` | `step/Battery_Back_Cover_Pole.step` / `stl/battery_cover_pole_print.stl` | 1 | `17.59` | `22.3` | **Face-down** (`Z = -37.00` on bed, `-Z` UP) |
@@ -123,7 +126,7 @@ $osc = "C:\Program Files\OpenSCAD (Nightly)\openscad.com"
 & $osc --backend=Manifold --hardwarnings -D 'PART=\"support_frame_print\"' -o "$env:TEMP\support_check.stl" docs\mechanical\cad\rtk_rover_mini_enclosure.scad
 ```
 
-**Latest Audit (`CAD v1.1.0`):**
+**Latest Audit (`CAD v1.1.1`):**
 * All `9` parts passed single-solid manifold checks (`Side_Actuators` = `3` solids) and exact outer envelope checks.
-* **`34 / 34`** pairwise boolean intersection checks (`printed vs printed`, `printed vs REF_*`, `REF vs REF`) reported **`0.0000 mm^3` overlap**.
-* All `5` OpenSCAD Manifold `--hardwarnings --render` previews and both split-part STL checks passed with **`Status: NoError`** and zero warnings.
+* **`34 / 34`** pairwise boolean intersection checks (`printed vs printed`, `printed vs real REF-coin-cell.stp / REF-sma-female-gnss-connector.stp / parametric REF_*`, `REF vs REF`) reported **`0.0000 mm^3` overlap**.
+* All `5` OpenSCAD Manifold `--hardwarnings --render` previews and `dress_cover_print`, `support_frame_print`, and `mid_box_print` STL checks passed with **`Status: NoError`** and zero warnings.

@@ -17,7 +17,7 @@ Architecture (6-piece modular support-free PETG enclosure):
 import os
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.1.0"
+__version__ = "v1.1.1"
 
 # ==============================================================================
 # Global Outer Envelope & Wall Standards
@@ -202,14 +202,17 @@ TPS_CRADLE_H = 1.00
 TPS_Z_BOT = Z_MID_FLOOR_TOP + TPS_CRADLE_H        # -22.50
 TPS_Z_TOP = TPS_Z_BOT + TPS_Z_THK                 # -17.50
 
-# CR2032 Wrapped Coin Cell (Left -X, split C-clip retaining cradle)
+# CR2032 Wrapped Coin Cell (Left -X, split C-clip retaining cradle matching REF-coin-cell.stp)
 RTC_CELL_DIA = 21.50
 RTC_CELL_H = 4.00
-RTC_CX = -14.60                                   # X_cradle = -26.75 .. -2.45
-RTC_CY = 27.60                                    # Y_cradle = 15.45 .. 39.75
+RTC_CX = -14.20                                   # X_cradle = -26.35 .. -2.05
+RTC_CY = 28.00                                    # Y_cradle = 15.85 .. 40.15
 RTC_CRADLE_ID = 22.30
 RTC_CRADLE_OD = 24.30                             # 1.00 mm radial clip wall
 RTC_CRADLE_H = 3.80
+RTC_BOOT_ROT_DEG = 15.0                           # Rotates 11.50 mm boot clear of BL boss & UM980
+RTC_GAP_ANGLE_DEG = 285.0                         # -90 + 15 deg opening for shrink-boot tail
+RTC_GAP_WIDTH = 13.00                             # 0.75 mm/side around 11.50 mm shrink-boot
 
 # BAT_SLOT (battery wire pass-through floor slot in Mid_Electronics_Box)
 BAT_SLOT_CX = -9.50

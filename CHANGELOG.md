@@ -2,6 +2,14 @@
 
 All notable changes to `RTK_Rover_Mini` are documented in this file.
 
+## [v0.3.1] - 2026-12-28
+### Changed & Added
+- **Imported Real Reference STEP Models & Aligned `CR2032` Cradle (`[docs/mechanical/cad v1.1.1]`):**
+  - Added read-only `docs/mechanical/cad/step/REF-coin-cell.stp` and `docs/mechanical/cad/step/REF-sma-female-gnss-connector.stp` (copied from `RTK_Rover`; SMA model renamed for GNSS/`UM980`).
+  - Wired both real `REF-*.stp` models into `generate_mini_enclosure.py` for collision checks and Solid Edge assemblies (`180 deg` Y-rotation aligns `SMA-F` D-flat with `+Z`).
+  - Shifted `CR2032` C-clip cradle (`RTC_CX = -14.20`, `RTC_CY = 28.00`) and rotated/widened its open wire-exit gap (`285 deg`, `13.00 mm`) to match the real `11.50 mm` shrink-boot tail at `15 deg` (`Mid_Electronics_Box` vol `19.43 cm^3`, `34 / 34` boolean checks at `0.0000 mm^3`).
+  - Mirrored the C-clip & shrink-boot tail preview geometry in `rtk_rover_mini_enclosure.scad` (`v1.1.1`) and re-rendered affected previews (`mid_box_print` `Status: NoError`).
+
 ## [v0.3.0] - 2026-12-28
 ### Changed
 - **Split `Waveshare_Top_Box` for 100% Support-Free Printing (`[docs/mechanical/cad v1.1.0]`):**
