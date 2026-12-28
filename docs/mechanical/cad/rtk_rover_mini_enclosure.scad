@@ -1,6 +1,6 @@
 // =============================================================================
-// RTK_Rover_Mini 6-Piece Enclosure v1.1.1 (PETG Support-Free)
-// Parametric OpenSCAD Manifold mirror of mini_specs.py v1.1.1
+// RTK_Rover_Mini 6-Piece Enclosure v1.2.0 (PETG Support-Free)
+// Parametric OpenSCAD Manifold mirror of mini_specs.py v1.2.0
 // Coordinate origin: X = [-30..+30], Y = [0..84], Z = 0 front glass (-Z rear)
 // Units: millimeters (mm)
 // =============================================================================
@@ -49,7 +49,9 @@ DRESS_SKIRT_THK = 1.30;
 DRESS_LIP_THK = 1.00;
 DRESS_LIP_H = 0.95;
 DRESS_LIP_SKIP_SD = [29.00, 45.50];
+DRESS_LIP_SKIP_SW1 = [16.00, 25.00];
 DRESS_LIP_SKIP_USBC = [-7.00, 7.00];
+SW1_CAP_TAB_CLEAR = 0.20;
 Z_MID_FLOOR_TOP = -23.50;
 Z_MID_FLOOR_THK = 2.00;
 Z_SPLIT_23 = -25.50;
@@ -266,27 +268,36 @@ module top_dress_cover() {
     sd_z_top = WS_SD_Z + WS_SD_H / 2;
     sd_z_bot = Z_SPLIT_DRESS - 0.20;
     difference() {
-        rounded_box(CASE_W, CASE_H, abs(Z_SPLIT_DRESS), CORNER_R, 0, CASE_H / 2, Z_SPLIT_DRESS);
-        rounded_box(WS_GLASS_POCKET_W, WS_GLASS_POCKET_H, abs(Z_LIP_TOP) + 0.5,
-                    WS_GLASS_R + 0.2, WS_CX, WS_CY, Z_LIP_TOP);
-        hull() {
-            translate([WS_CX, WS_CY, Z_LIP_TOP])
-                linear_extrude(0.01) square([WS_GLASS_POCKET_W, WS_GLASS_POCKET_H], center = true);
-            translate([WS_CX, WS_CY, Z_LIP_THROAT_TOP])
-                linear_extrude(0.01) square([WS_LIP_OPEN_W, WS_LIP_OPEN_H], center = true);
+        union() {
+            difference() {
+                rounded_box(CASE_W, CASE_H, abs(Z_SPLIT_DRESS), CORNER_R, 0, CASE_H / 2, Z_SPLIT_DRESS);
+                rounded_box(WS_GLASS_POCKET_W, WS_GLASS_POCKET_H, abs(Z_LIP_TOP) + 0.5,
+                            WS_GLASS_R + 0.2, WS_CX, WS_CY, Z_LIP_TOP);
+                hull() {
+                    translate([WS_CX, WS_CY, Z_LIP_TOP])
+                        linear_extrude(0.01) square([WS_GLASS_POCKET_W, WS_GLASS_POCKET_H], center = true);
+                    translate([WS_CX, WS_CY, Z_LIP_THROAT_TOP])
+                        linear_extrude(0.01) square([WS_LIP_OPEN_W, WS_LIP_OPEN_H], center = true);
+                }
+                rounded_box(WS_LIP_OPEN_W, WS_LIP_OPEN_H, Z_LIP_THROAT_TOP - Z_LIP_THROAT_BOT + 0.05,
+                            1.2, WS_CX, WS_CY, Z_LIP_THROAT_BOT);
+                rounded_box(CASE_W - 2 * DRESS_SKIRT_THK, CASE_H - 2 * DRESS_SKIRT_THK,
+                            abs(Z_SPLIT_DRESS - Z_LIP_THROAT_BOT) + 0.5,
+                            max(0.5, CORNER_R - DRESS_SKIRT_THK), 0, CASE_H / 2, Z_SPLIT_DRESS - 0.5);
+                // Open-bottom MicroSD U-notch + shallow fingernail scoop
+                translate([WS_PCBA_W / 2 + 0.5, WS_SD_Y0, sd_z_bot])
+                    cube([CASE_W / 2 - WS_PCBA_W / 2, sd_wy, sd_z_top - sd_z_bot]);
+                translate([CASE_W / 2 - 0.85, sd_cy, -4.20])
+                    rotate([0, 90, 0])
+                        scale([1.30 / 6.25, 1, 1])
+                            cylinder(h = 1.5, r = 6.25);
+            }
+            // Vertical drop-in SW1 closing cap tab (zero bridging on Support_Frame)
+            sw1_tab_wy = WS_SW1_SLOT_W - 2 * SW1_CAP_TAB_CLEAR;
+            sw1_tab_zb = WS_SW1_Z + WS_SW1_SLOT_H / 2;
+            translate([X_IN, WS_SW1_Y_CTR - sw1_tab_wy / 2, sw1_tab_zb])
+                cube([WALL_SIDE, sw1_tab_wy, Z_LIP_THROAT_BOT - sw1_tab_zb + 0.05]);
         }
-        rounded_box(WS_LIP_OPEN_W, WS_LIP_OPEN_H, Z_LIP_THROAT_TOP - Z_LIP_THROAT_BOT + 0.05,
-                    1.2, WS_CX, WS_CY, Z_LIP_THROAT_BOT);
-        rounded_box(CASE_W - 2 * DRESS_SKIRT_THK, CASE_H - 2 * DRESS_SKIRT_THK,
-                    abs(Z_SPLIT_DRESS - Z_LIP_THROAT_BOT) + 0.5,
-                    max(0.5, CORNER_R - DRESS_SKIRT_THK), 0, CASE_H / 2, Z_SPLIT_DRESS - 0.5);
-        // Open-bottom MicroSD U-notch + shallow fingernail scoop
-        translate([WS_PCBA_W / 2 + 0.5, WS_SD_Y0, sd_z_bot])
-            cube([CASE_W / 2 - WS_PCBA_W / 2, sd_wy, sd_z_top - sd_z_bot]);
-        translate([CASE_W / 2 - 0.85, sd_cy, -4.20])
-            rotate([0, 90, 0])
-                scale([1.30 / 6.25, 1, 1])
-                    cylinder(h = 1.5, r = 6.25);
     }
 }
 
@@ -313,6 +324,8 @@ module waveshare_support_frame() {
                 rounded_box(CAVITY_W, CAVITY_H, DRESS_LIP_H + 0.5, cav_r, 0, CASE_H / 2, Z_SPLIT_DRESS - 0.1);
                 translate([25.0, DRESS_LIP_SKIP_SD[0], Z_SPLIT_DRESS - 0.2])
                     cube([6.0, DRESS_LIP_SKIP_SD[1] - DRESS_LIP_SKIP_SD[0], DRESS_LIP_H + 0.6]);
+                translate([25.0, DRESS_LIP_SKIP_SW1[0], Z_SPLIT_DRESS - 0.2])
+                    cube([6.0, DRESS_LIP_SKIP_SW1[1] - DRESS_LIP_SKIP_SW1[0], DRESS_LIP_H + 0.6]);
                 translate([DRESS_LIP_SKIP_USBC[0], -1.0, Z_SPLIT_DRESS - 0.2])
                     cube([DRESS_LIP_SKIP_USBC[1] - DRESS_LIP_SKIP_USBC[0], 6.0, DRESS_LIP_H + 0.6]);
             }
@@ -349,12 +362,16 @@ module waveshare_support_frame() {
         }
         csk_through(M2_BR[0], M2_BR[1], Z_SPLIT_12, shelf_thk, HOLE_CLEAR_M2, M2_CSK_HEAD_D, true);
 
-        // Right-wall cutouts (+Z roof gables for BACK-DOWN print!)
-        teardrop_x_bore(X_IN - 0.5, WALL_SIDE + 1.5, WS_RESET_Y, WS_BTN_Z, WS_BTN_DIA, true, 0.30);
-        teardrop_x_bore(X_IN - 0.5, WALL_SIDE + 1.5, WS_BOOT_Y, WS_BTN_Z, WS_BTN_DIA, true, 0.30);
+        // Right-wall cutouts (pure round button bores, open-top SW1 U-notch)
+        for (by = [WS_RESET_Y, WS_BOOT_Y]) {
+            translate([X_IN - 0.5, by, WS_BTN_Z])
+                rotate([0, 90, 0])
+                    cylinder(h = WALL_SIDE + 1.5, d = WS_BTN_DIA);
+        }
         translate([X_IN - 0.5, WS_SD_Y0, WS_SD_Z - WS_SD_H / 2])
             cube([WALL_SIDE + 1.5, WS_SD_Y1 - WS_SD_Y0, Z_SPLIT_DRESS - (WS_SD_Z - WS_SD_H / 2) + 0.4]);
-        gabled_x_slot(X_IN - 0.5, WALL_SIDE + 1.5, WS_SW1_Y_CTR, WS_SW1_SLOT_W, WS_SW1_Z, WS_SW1_SLOT_H, true);
+        translate([X_IN - 0.5, WS_SW1_Y_CTR - WS_SW1_SLOT_W / 2, WS_SW1_Z - WS_SW1_SLOT_H / 2])
+            cube([WALL_SIDE + 1.5, WS_SW1_SLOT_W, Z_SPLIT_DRESS - (WS_SW1_Z - WS_SW1_SLOT_H / 2) + 0.4]);
 
         // Bottom open-top 2.8B USB-C U-notch
         translate([WS_USBC_X - WS_USBC_W / 2, -0.5, WS_USBC_Z - WS_USBC_H / 2])
@@ -431,13 +448,14 @@ module mid_electronics_box() {
         }
         // BAT_SLOT
         rounded_box(BAT_SLOT_W, BAT_SLOT_H, Z_MID_FLOOR_THK + 1, 2.9, BAT_SLOT_CX, BAT_SLOT_CY, Z_SPLIT_23 - 0.5);
-        // Top-center SMA-F D-flat bore (+Z flat for back-down print)
-        sma_dflat_y_bore(SMA_X, CASE_H + 0.5, SMA_PAD_THK + 1.5, SMA_Z, SMA_BORE_DIA, SMA_FLAT, true);
-        // Three M2 stack bores
+        // Top-center SMA-F D-flat bore (bottom -Z D-flat, round hole)
+        sma_dflat_y_bore(SMA_X, CASE_H + 0.5, SMA_PAD_THK + 1.5, SMA_Z, SMA_BORE_DIA, SMA_FLAT, false);
+        // Three M2 stack bores + BR flush CSK to Battery_Ring top M2 insert
         for (p = M2_STACK) {
             translate([p[0], p[1], Z_SPLIT_23 - 0.5])
                 cylinder(h = h_box + TAB_H + 1, d = HOLE_CLEAR_M2);
         }
+        csk_through(M2_BR[0], M2_BR[1], Z_SPLIT_23, Z_MID_FLOOR_THK, HOLE_CLEAR_M2, M2_CSK_HEAD_D, false);
         // Bottom rim alignment recesses
         tabs_23(TAB_CLEAR, Z_SPLIT_23 - 0.05, 1.15);
     }
@@ -479,9 +497,9 @@ module battery_ring() {
             translate([p[0], p[1], Z_SPLIT_34 - 0.5])
                 cylinder(h = BAT_RING_H + 2, d = HOLE_CLEAR_M2);
         }
-        // BR Ruthex M2 heat-set insert pocket
-        translate([M2_BR[0], M2_BR[1], Z_SPLIT_34 - 0.1])
-            cylinder(h = RUTHEX_M2_DEPTH + 0.1, d = RUTHEX_M2_OD);
+        // BR full-height Dia 3.20 mm bore for 2x M2 Ruthex inserts (top & bottom)
+        translate([M2_BR[0], M2_BR[1], Z_SPLIT_34 - 0.5])
+            cylinder(h = BAT_RING_H + 1.0, d = RUTHEX_M2_OD);
     }
 }
 

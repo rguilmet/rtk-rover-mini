@@ -2,6 +2,15 @@
 
 All notable changes to `RTK_Rover_Mini` are documented in this file.
 
+## [v0.4.0] - 2026-12-28
+### Changed
+- **Round Button Holes, Support-Free `SW1` Cap Tab, Bottom-D `SMA-F`, and Dual-Insert `BR` `M2` Joint (`[docs/mechanical/cad v1.2.0]`):**
+  - Replaced `Waveshare_Support_Frame` `RESET`/`BOOT` teardrop cutouts with pure round `Dia 4.00 mm` bores.
+  - Replaced the bridged `SW1` slot with an open-top U-notch on `Waveshare_Support_Frame` (omitting upward lip across `Y = 16.00..25.00`) closed seamlessly from above by a vertical drop-in cap tab on `Top_Dress_Cover` (`Y = 16.70..24.30`, `Z = -4.25..-7.00`, zero bridges/supports, keeps `SW1` shuttle captive).
+  - Flipped `Mid_Electronics_Box` `SMA-F` bulkhead anti-rotation D-flat to the **bottom (`-Z_asm`)** (pure round bore, no teardrop) and removed `180 deg` Y-rotation on real `REF-sma-female-gnss-connector.stp`.
+  - Added a flush upward-countersunk `M2` CSK hole at `BR (+20.45, 12.80)` in `Mid_Electronics_Box` floor (under `UM980`) and converted `Battery_Ring` `BR` corner post to a full-height `Dia 3.20 mm` `M2` Ruthex through-bore accepting **`2 x M2` Ruthex inserts** (top & bottom).
+  - Verified `9/9` single-solid checks, `34 / 34` boolean checks at `0.0000 mm^3`, and OpenSCAD `Status: NoError` on all 4 modified print STLs and 5 preview renders.
+
 ## [v0.3.1] - 2026-12-28
 ### Changed & Added
 - **Imported Real Reference STEP Models & Aligned `CR2032` Cradle (`[docs/mechanical/cad v1.1.1]`):**

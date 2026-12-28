@@ -29,7 +29,7 @@ import ezdxf
 import mini_specs as S
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.1.1"
+__version__ = "v1.2.0"
 
 CAD_DIR = Path(__file__).resolve().parent
 STEP_DIR = CAD_DIR / "step"
@@ -366,6 +366,18 @@ def build_top_dress_cover() -> cq.Workplane:
     )
     body = body.cut(sd_scoop)
 
+    # 6. Vertical drop-in SW1 closing cap tab (closes Support_Frame U-notch w/ ZERO bridging)
+    sw1_tab_wy = S.WS_SW1_SLOT_W - 2.0 * S.SW1_CAP_TAB_CLEAR   # 7.60 (Y = 16.70 .. 24.30)
+    sw1_tab_z_bot = S.WS_SW1_Z_CTR + S.WS_SW1_SLOT_H / 2.0     # -7.00 (1.60 below Z_SPLIT_DRESS)
+    sw1_cap_tab = (
+        cq.Workplane("XY")
+        .workplane(offset=sw1_tab_z_bot)
+        .center(S.X_IN + S.WALL_SIDE / 2.0, S.WS_SW1_Y_CTR)
+        .rect(S.WALL_SIDE, sw1_tab_wy)
+        .extrude(S.Z_LIP_THROAT_BOT - sw1_tab_z_bot + 0.05)
+    )
+    body = body.union(sw1_cap_tab)
+
     return body
 
 
@@ -397,12 +409,19 @@ def build_waveshare_support_frame() -> cq.Workplane:
         radius=cav_r, cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_DRESS - 0.10,
     )
     lip = lip_ring.cut(lip_cav)
-    # Omit lip across right-wall MicroSD and bottom 2.8B USB-C openings
+    # Omit lip across right-wall MicroSD, SW1 cap tab, and bottom 2.8B USB-C openings
     sd_lip_cut = (
         cq.Workplane("XY")
         .workplane(offset=S.Z_SPLIT_DRESS - 0.20)
         .center(28.0, (S.DRESS_LIP_SKIP_SD[0] + S.DRESS_LIP_SKIP_SD[1]) / 2.0)
         .rect(6.0, S.DRESS_LIP_SKIP_SD[1] - S.DRESS_LIP_SKIP_SD[0])
+        .extrude(S.DRESS_LIP_H + 0.60)
+    )
+    sw1_lip_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_DRESS - 0.20)
+        .center(28.0, (S.DRESS_LIP_SKIP_SW1[0] + S.DRESS_LIP_SKIP_SW1[1]) / 2.0)
+        .rect(6.0, S.DRESS_LIP_SKIP_SW1[1] - S.DRESS_LIP_SKIP_SW1[0])
         .extrude(S.DRESS_LIP_H + 0.60)
     )
     usbc_lip_cut = (
@@ -412,7 +431,7 @@ def build_waveshare_support_frame() -> cq.Workplane:
         .rect(S.DRESS_LIP_SKIP_USBC[1] - S.DRESS_LIP_SKIP_USBC[0], 6.0)
         .extrude(S.DRESS_LIP_H + 0.60)
     )
-    body = body.union(lip.cut(sd_lip_cut).cut(usbc_lip_cut))
+    body = body.union(lip.cut(sd_lip_cut).cut(sw1_lip_cut).cut(usbc_lip_cut))
 
     # 2. Four corner standoff landing ledges (Z = -13.00 .. -11.27, FLAT on print bed!)
     shelf_thk = S.Z_WS_POST_BOT - S.Z_SPLIT_12  # 1.73
@@ -480,16 +499,17 @@ def build_waveshare_support_frame() -> cq.Workplane:
                               S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D, cone_at_z_min=True)
     )
 
-    # 3. Right-wall cutouts (+X; peak_at_plus_z=True for BACK-DOWN print!)
-    #    RESET & BOOT truncated teardrop bores (leaves >= 0.77 mm outer wall below -5.40)
-    body = body.cut(make_teardrop_x_bore(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
-                                         S.WS_RESET_Y, S.WS_BTN_Z_CTR,
-                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=True,
-                                         truncate_tip=0.30))
-    body = body.cut(make_teardrop_x_bore(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
-                                         S.WS_BOOT_Y, S.WS_BTN_Z_CTR,
-                                         S.WS_BTN_BORE_DIA, peak_at_plus_z=True,
-                                         truncate_tip=0.30))
+    # 3. Right-wall cutouts (+X; pure round button bores, open-top SW1 U-notch)
+    #    RESET & BOOT pure round Dia 4.00 mm horizontal bores (no teardrop)
+    for by in (S.WS_RESET_Y, S.WS_BOOT_Y):
+        btn_bore = (
+            cq.Workplane("YZ")
+            .workplane(offset=S.X_IN - 0.5)
+            .center(by, S.WS_BTN_Z_CTR)
+            .circle(S.WS_BTN_BORE_DIA / 2.0)
+            .extrude(S.WALL_SIDE + 1.5)
+        )
+        body = body.cut(btn_bore)
 
     #    Shallow open-top MicroSD bottom skim U-notch (Z = -5.80 .. -5.40)
     sd_cy = (S.WS_SD_Y0 + S.WS_SD_Y1) / 2.0
@@ -504,11 +524,16 @@ def build_waveshare_support_frame() -> cq.Workplane:
     )
     body = body.cut(sd_rim_cut)
 
-    #    Onboard SW1 slide switch slot (gabled +Z_asm for back-down print)
-    body = body.cut(make_gabled_x_slot(S.X_IN - 0.5, S.WALL_SIDE + 1.5,
-                                       S.WS_SW1_Y_CTR, S.WS_SW1_SLOT_W,
-                                       S.WS_SW1_Z_CTR, S.WS_SW1_SLOT_H,
-                                       peak_at_plus_z=True))
+    #    Onboard SW1 open-top U-notch (Z = -10.40 .. -5.40, closed by Top_Dress_Cover cap tab)
+    sw1_z_bot = S.WS_SW1_Z_CTR - S.WS_SW1_SLOT_H / 2.0  # -10.40
+    sw1_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=sw1_z_bot)
+        .center(S.X_IN + S.WALL_SIDE / 2.0, S.WS_SW1_Y_CTR)
+        .rect(S.WALL_SIDE + 1.5, S.WS_SW1_SLOT_W)
+        .extrude(S.Z_SPLIT_DRESS - sw1_z_bot + 0.40)
+    )
+    body = body.cut(sw1_cut)
 
     # 4. Bottom-wall 2.8B USB-C open-top U-notch (-Y; Z = -11.90 .. -5.40)
     usbc_z_bot = S.WS_USBC_Z_CTR - S.WS_USBC_H / 2.0  # -11.90
@@ -696,14 +721,14 @@ def build_mid_electronics_box() -> cq.Workplane:
                           S.Z_SPLIT_23 - 0.5, S.Z_MID_FLOOR_THK + 1.0)
     )
 
-    # 10. Top-Center SMA-F bulkhead bore w/ +Z anti-rotation D-flat (back-down print)
+    # 10. Top-Center SMA-F bulkhead bore w/ bottom (-Z) anti-rotation D-flat (round, no teardrop)
     body = body.cut(
         make_sma_dflat_y_bore(S.SMA_X, S.CASE_H + 0.5, S.SMA_PAD_THK + 1.5,
                               S.SMA_Z, S.SMA_BORE_DIA, S.SMA_FLAT,
-                              flat_at_plus_z=True)
+                              flat_at_plus_z=False)
     )
 
-    # 11. Three M2 stack through-bores (TL, TR, BL)
+    # 11. Three M2 stack through-bores (TL, TR, BL) + BR flush CSK to Battery_Ring top M2 insert
     for px, py in S.M2_POSTS_STACK:
         bore = (
             cq.Workplane("XY")
@@ -713,6 +738,13 @@ def build_mid_electronics_box() -> cq.Workplane:
             .extrude(h_box + S.TAB_H + 1.0)
         )
         body = body.cut(bore)
+
+    bx, by = S.M2_POST_BR
+    body = body.cut(
+        make_csk_cone_through(bx, by, S.Z_SPLIT_23, S.Z_MID_FLOOR_THK,
+                              S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D,
+                              cone_at_z_min=False)
+    )
 
     # 12. Bottom rim alignment recesses on Z = -25.50 (receiving Piece 3 upward tabs)
     for cx, cy, wx, wy in _tab_specs_23():
@@ -810,16 +842,16 @@ def build_battery_ring() -> cq.Workplane:
         )
         body = body.cut(bore)
 
-    # BR: Ruthex M2 heat-set insert pocket (Dia 3.20 x 5.00 mm) open to rear (Z = -37.00)
+    # BR: Full-height Dia 3.20 mm bore accepting 2 x M2 Ruthex inserts (top & bottom)
     bx, by = S.M2_POST_BR
-    insert_pocket = (
+    insert_bore = (
         cq.Workplane("XY")
-        .workplane(offset=S.Z_SPLIT_34 - 0.1)
+        .workplane(offset=S.Z_SPLIT_34 - 0.5)
         .center(bx, by)
         .circle(S.RUTHEX_M2_OD / 2.0)
-        .extrude(S.RUTHEX_M2_DEPTH + 0.1)
+        .extrude(h_ring + 1.0)
     )
-    body = body.cut(insert_pocket)
+    body = body.cut(insert_bore)
 
     return body
 
@@ -1153,7 +1185,7 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
         .translate((S.RTC_CX, S.RTC_CY, S.Z_MID_FLOOR_TOP))
     )
 
-    # 5. SMA-F bulkhead flange (real REF-sma-female-gnss-connector.stp)
+    # 5. SMA-F bulkhead flange (real REF-sma-female-gnss-connector.stp, D-flat at bottom -Z)
     sma_raw = cq.importers.importStep(str(REF_FILES["sma"]))
     smabb = sma_raw.val().BoundingBox()
     sma_cx = 0.5 * (smabb.xmin + smabb.xmax)
@@ -1161,7 +1193,6 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
     sma = (
         sma_raw.translate((-sma_cx, -sma_cy, -2.0))
         .rotate((0, 0, 0), (1, 0, 0), -90)
-        .rotate((0, 0, 0), (0, 1, 0), 180)
         .translate((S.SMA_X, S.CASE_H - S.SMA_PAD_THK, S.SMA_Z))
     )
 

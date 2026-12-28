@@ -17,7 +17,7 @@ Architecture (6-piece modular support-free PETG enclosure):
 import os
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.1.1"
+__version__ = "v1.2.0"
 
 # ==============================================================================
 # Global Outer Envelope & Wall Standards
@@ -69,7 +69,9 @@ DRESS_SKIRT_THK = 1.30                            # Outer skirt on dress cover (
 DRESS_LIP_THK = 1.00                              # Upward lip on support frame (0.20 mm radial clear)
 DRESS_LIP_H = 0.95                                # Z = -5.40 .. -4.45 (0.20 mm below throat)
 DRESS_LIP_SKIP_SD = (29.00, 45.50)                # Omit lip across right-wall MicroSD slot
+DRESS_LIP_SKIP_SW1 = (16.00, 25.00)               # Omit lip across right-wall SW1 cap tab
 DRESS_LIP_SKIP_USBC = (-7.00, 7.00)               # Omit lip across bottom 2.8B USB-C slot
+SW1_CAP_TAB_CLEAR = 0.20                          # Side clearance for drop-in SW1 cap tab
 
 Z_MID_FLOOR_TOP = -23.50                          # 10.50 mm internal electronics bay
 Z_MID_FLOOR_THK = 2.00

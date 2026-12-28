@@ -1,4 +1,4 @@
-"""Render OpenSCAD Manifold preview PNGs for RTK_Rover_Mini CAD v1.1.1.
+"""Render OpenSCAD Manifold preview PNGs for RTK_Rover_Mini CAD v1.2.0.
 
 Discovers openscad.com dynamically (no hardcoded user paths) and renders 5
 high-resolution PNG views into docs/mechanical/cad/previews/ with
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.1.1"
+__version__ = "v1.2.0"
 
 CAD_DIR = Path(__file__).resolve().parent
 SCAD_PATH = CAD_DIR / "rtk_rover_mini_enclosure.scad"
