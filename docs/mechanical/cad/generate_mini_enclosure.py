@@ -29,7 +29,7 @@ import ezdxf
 import mini_specs as S
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.2.0"
+__version__ = "v2.0.0"
 
 CAD_DIR = Path(__file__).resolve().parent
 STEP_DIR = CAD_DIR / "step"
@@ -37,8 +37,10 @@ STL_DIR = CAD_DIR / "stl"
 DXF_DIR = CAD_DIR / "dxf"
 
 REF_FILES = {
-    "coin_cell": STEP_DIR / "REF-coin-cell.stp",
-    "sma": STEP_DIR / "REF-sma-female-gnss-connector.stp",
+    "coin_cell": STEP_DIR / "REF-coin-cell.step",
+    "sma": STEP_DIR / "REF-sma-female-gnss-connector.step",
+    "um980": STEP_DIR / "REF_UM980_Bare_w-HeatSink.step",
+    "helix": STEP_DIR / "REF_GPS_Helix_Antenna.step",
 }
 
 
@@ -273,11 +275,12 @@ def _tab_specs_12() -> list[tuple[float, float, float, float]]:
     y_top = S.CASE_H - S.TAB_INSET_FROM_OUTER - S.TAB_THK / 2.0        # 82.60
     return [
         (-x_tab, 42.00, S.TAB_THK, 40.00),   # Left wall
-        (+x_tab, 69.25, S.TAB_THK,  9.50),   # Right wall upper (clear of RESET)
-        (+x_tab, 10.00, S.TAB_THK, 10.00),   # Right wall lower (clear of SW1)
+        (+x_tab, 68.50, S.TAB_THK,  9.00),   # Right wall upper (clear of RESET)
+        (+x_tab,  9.00, S.TAB_THK,  9.00),   # Right wall lower (clear of SW1)
         (-14.50, y_top, 11.00, S.TAB_THK),   # Top wall left of SMA
         (+14.50, y_top, 11.00, S.TAB_THK),   # Top wall right of SMA
-        (-13.00, y_bot, 14.00, S.TAB_THK),   # Bottom wall left of UM980
+        (-14.00, y_bot, 11.00, S.TAB_THK),   # Bottom wall left of centered USB-C
+        (+14.00, y_bot, 11.00, S.TAB_THK),   # Bottom wall right of centered USB-C
     ]
 
 
@@ -290,7 +293,7 @@ def _tab_specs_23() -> list[tuple[float, float, float, float]]:
         (-x_tab, 42.00, S.TAB_THK, 38.00),   # Left wall
         (+x_tab, 42.00, S.TAB_THK, 38.00),   # Right wall
         (  0.00, y_top, 26.00, S.TAB_THK),   # Top wall
-        (  0.00, y_bot, 26.00, S.TAB_THK),   # Bottom wall
+        (-23.50, y_bot,  5.00, S.TAB_THK),   # Bottom-left only (clear of slide-out door)
     ]
 
 
@@ -438,9 +441,9 @@ def build_waveshare_support_frame() -> cq.Workplane:
     for px, py in S.M2_POSTS_ALL:
         sx = 1.0 if px > 0 else -1.0
         sy = 1.0 if py > S.WS_CY else -1.0
-        x_in = px - sx * 3.60
+        x_in = px - sx * 3.40
         x_out = sx * (S.X_IN + 0.60)
-        y_in = py - sy * 3.60
+        y_in = py - sy * 3.40
         y_out = S.Y_IN_MAX + 0.60 if sy > 0 else S.Y_IN_MIN - 0.60
         ledge = (
             cq.Workplane("XY")
@@ -453,7 +456,7 @@ def build_waveshare_support_frame() -> cq.Workplane:
             cq.Workplane("XY")
             .workplane(offset=S.Z_SPLIT_12)
             .center(px, py)
-            .circle(3.80)
+            .circle(3.40)
             .extrude(shelf_thk)
         )
         collar = (
@@ -482,8 +485,8 @@ def build_waveshare_support_frame() -> cq.Workplane:
         )
         body = body.cut(id_bore)
 
-    # TL, TR, BL: Dia 2.30 mm M2 through-holes; BR: 45-deg M2 CSK from Z = -13.00 upward
-    for px, py in S.M2_POSTS_STACK:
+    # All 4 corners (TL, TR, BL, BR): plain Dia 2.30 mm M2 through-stack holes!
+    for px, py in S.M2_POSTS_ALL:
         hole = (
             cq.Workplane("XY")
             .workplane(offset=S.Z_SPLIT_12 - 0.5)
@@ -492,12 +495,6 @@ def build_waveshare_support_frame() -> cq.Workplane:
             .extrude(shelf_thk + 1.5)
         )
         body = body.cut(hole)
-
-    bx, by = S.M2_POST_BR
-    body = body.cut(
-        make_csk_cone_through(bx, by, S.Z_SPLIT_12, shelf_thk,
-                              S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D, cone_at_z_min=True)
-    )
 
     # 3. Right-wall cutouts (+X; pure round button bores, open-top SW1 U-notch)
     #    RESET & BOOT pure round Dia 4.00 mm horizontal bores (no teardrop)
@@ -586,8 +583,8 @@ def build_mid_electronics_box() -> cq.Workplane:
     )
     body = body.union(sma_pad)
 
-    # 2. Three full-height M2 stack through-pillars (TL, TR, BL)
-    for px, py in S.M2_POSTS_STACK:
+    # 2. All FOUR full-height M2 stack through-pillars (TL, TR, BL, BR)
+    for px, py in S.M2_POSTS_ALL:
         pillar = (
             cq.Workplane("XY")
             .workplane(offset=S.Z_MID_FLOOR_TOP)
@@ -595,7 +592,6 @@ def build_mid_electronics_box() -> cq.Workplane:
             .circle(S.RUTHEX_M2_BOSS / 2.0)
             .extrude(S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP)
         )
-        # Small tie-web fusing each corner pillar firmly into outer perimeter walls
         sx = 1.0 if px > 0 else -1.0
         sy = 1.0 if py > S.WS_CY else -1.0
         wx_web = abs(sx * S.X_IN - px) + 1.5
@@ -616,18 +612,21 @@ def build_mid_electronics_box() -> cq.Workplane:
         )
         body = body.union(pillar).union(web_x).union(web_y)
 
-    # 3. UM980 left locating rails (leaves Y = 2.5..10.5 open for IPEX coax & Y = 15..40 for CR2032)
-    for ry0, ry1 in ((10.50, 14.00), (41.00, 46.50)):
-        rail = (
-            cq.Workplane("XY")
-            .workplane(offset=S.Z_MID_FLOOR_TOP)
-            .center(S.UM_X0 - 0.72, (ry0 + ry1) / 2.0)
-            .rect(1.05, ry1 - ry0)
-            .extrude(2.50)
-        )
-        body = body.union(rail)
+    # 3. Bare UM980 4 x floor standoffs (1.50 mm tall, OD 5.20 mm, 20 x 31 mm exact pitch)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            hx = S.UM_CX + sx * S.UM_HOLE_DX / 2.0
+            hy = S.UM_PCB_CY + sy * S.UM_HOLE_DY / 2.0
+            so = (
+                cq.Workplane("XY")
+                .workplane(offset=S.Z_MID_FLOOR_TOP)
+                .center(hx, hy)
+                .circle(S.UM_STANDOFF_OD / 2.0)
+                .extrude(S.UM_STANDOFF_H)
+            )
+            body = body.union(so)
 
-    # 4. TPS63020 elevated cradle (1.0 mm floor standoffs + 4 low corner retaining nubs)
+    # 4. TPS63020 landscape elevated cradle (Upper-Right, 26 x 18 mm) + 4 corner nubs
     tps_pad = (
         cq.Workplane("XY")
         .workplane(offset=S.Z_MID_FLOOR_TOP)
@@ -638,18 +637,18 @@ def build_mid_electronics_box() -> cq.Workplane:
     body = body.union(tps_pad)
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
-            nx = S.TPS_CX + sx * (S.TPS_W / 2.0 + 0.75)
-            ny = S.TPS_CY + sy * (S.TPS_H / 2.0 - 2.50)
-            nub_x = (
+            nx = S.TPS_CX + sx * (S.TPS_W / 2.0 - 2.50)
+            ny = S.TPS_CY + sy * (S.TPS_H / 2.0 + 0.75)
+            nub_y = (
                 cq.Workplane("XY")
                 .workplane(offset=S.Z_MID_FLOOR_TOP)
                 .center(nx, ny)
-                .rect(1.00, 3.80)
+                .rect(3.80, 1.00)
                 .extrude(S.TPS_CRADLE_H + 2.20)
             )
-            body = body.union(nub_x)
+            body = body.union(nub_y)
 
-    # 5. CR2032 split C-clip retaining cradle (open arc facing -X/+Y toward J9 RTC)
+    # 5. CR2032 split C-clip retaining cradle (Upper-Left, gap at 255 deg for tail)
     c_outer = (
         cq.Workplane("XY")
         .workplane(offset=S.Z_MID_FLOOR_TOP)
@@ -665,7 +664,6 @@ def build_mid_electronics_box() -> cq.Workplane:
         .extrude(S.RTC_CRADLE_H + 0.5)
     )
     c_ring = c_outer.cut(c_inner)
-    # Cut 13.0 mm wide shrink-boot exit gap aligned with real REF-coin-cell.stp tail
     gap = (
         cq.Workplane("XY")
         .workplane(offset=S.Z_MID_FLOOR_TOP - 0.1)
@@ -693,28 +691,25 @@ def build_mid_electronics_box() -> cq.Workplane:
                                   cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_23)
     body = body.intersect(outer_clip)
 
-    # 7. UM980 flush bottom wall cutout (X = -1.75 .. +26.75, Y = 0.0 .. 2.55, open top)
-    um_cut = (
-        cq.Workplane("XY")
-        .workplane(offset=S.Z_MID_FLOOR_TOP)
-        .center(S.UM_CX, S.WALL_BOT / 2.0)
-        .rect(S.UM_W + 2.0 * S.FIT_CLEAR, S.WALL_BOT + 1.2)
-        .extrude(S.Z_SPLIT_12 - S.Z_MID_FLOOR_TOP + 0.5)
+    # 7. Centered UM980_Bare USB-C cutout (-Y, aligned X = 0.00 below 2.8B USB-C!)
+    body = body.cut(
+        make_gabled_y_slot(S.UM_CX, S.UM_USBC_W, -0.5, S.WALL_BOT + 1.5,
+                           S.UM_USBC_Z_CTR, S.UM_USBC_H, peak_at_plus_z=True)
     )
-    body = body.cut(um_cut)
 
-    # 8. UM980 4 x M2 floor mounting holes (45-deg CSK from underside Z = -25.50)
+    # 8. UM980 4 x M2 floor + standoff mounting holes (45-deg CSK from underside)
+    total_um_thk = S.Z_MID_FLOOR_THK + S.UM_STANDOFF_H
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
             hx = S.UM_CX + sx * S.UM_HOLE_DX / 2.0
-            hy = S.UM_CY + sy * S.UM_HOLE_DY / 2.0
+            hy = S.UM_PCB_CY + sy * S.UM_HOLE_DY / 2.0
             body = body.cut(
-                make_csk_cone_through(hx, hy, S.Z_SPLIT_23, S.Z_MID_FLOOR_THK,
+                make_csk_cone_through(hx, hy, S.Z_SPLIT_23, total_um_thk,
                                       S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D,
                                       cone_at_z_min=True)
             )
 
-    # 9. BAT_SLOT floor pass-through (12.0 x 6.0 mm stadium slot)
+    # 9. Vertical BAT_SLOT floor pass-through (4.20 x 9.50 mm in open bottom-left bay)
     body = body.cut(
         make_stadium_slot(S.BAT_SLOT_CX, S.BAT_SLOT_CY,
                           S.BAT_SLOT_W, S.BAT_SLOT_H,
@@ -728,8 +723,8 @@ def build_mid_electronics_box() -> cq.Workplane:
                               flat_at_plus_z=False)
     )
 
-    # 11. Three M2 stack through-bores (TL, TR, BL) + BR flush CSK to Battery_Ring top M2 insert
-    for px, py in S.M2_POSTS_STACK:
+    # 11. All FOUR M2 stack through-bores (TL, TR, BL, BR)
+    for px, py in S.M2_POSTS_ALL:
         bore = (
             cq.Workplane("XY")
             .workplane(offset=S.Z_SPLIT_23 - 0.5)
@@ -738,13 +733,6 @@ def build_mid_electronics_box() -> cq.Workplane:
             .extrude(h_box + S.TAB_H + 1.0)
         )
         body = body.cut(bore)
-
-    bx, by = S.M2_POST_BR
-    body = body.cut(
-        make_csk_cone_through(bx, by, S.Z_SPLIT_23, S.Z_MID_FLOOR_THK,
-                              S.HOLE_CLEAR_M2, S.M2_CSK_HEAD_D,
-                              cone_at_z_min=False)
-    )
 
     # 12. Bottom rim alignment recesses on Z = -25.50 (receiving Piece 3 upward tabs)
     for cx, cy, wx, wy in _tab_specs_23():
@@ -775,7 +763,7 @@ def build_battery_ring() -> cq.Workplane:
     )
     body = body.cut(cavity)
 
-    # Corner posts inside ring (TL, TR D-profile clipped at |X| = 18.20; BL, BR full OD 6.0)
+    # Corner posts inside ring (ALL 4 use flat inner D-profile at |X| = 18.20 for slide-out)
     for px, py in S.M2_POSTS_ALL:
         boss = (
             cq.Workplane("XY")
@@ -804,6 +792,16 @@ def build_battery_ring() -> cq.Workplane:
         )
         body = body.union(boss).union(web_x).union(web_y)
 
+    # Right-side horizontal M2 Ruthex insert anchor block (X = 18.20..28.00, Y = 2.00..7.50)
+    ins_blk = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_34)
+        .center((S.BAT_BAY_W / 2.0 + 28.00) / 2.0, (2.00 + 7.50) / 2.0)
+        .rect(28.00 - S.BAT_BAY_W / 2.0, 5.50)
+        .extrude(h_ring)
+    )
+    body = body.union(ins_blk)
+
     # Upward alignment tabs (Z = -25.50 .. -24.60, 0.90 mm tall)
     for cx, cy, wx, wy in _tab_specs_23():
         tab = (
@@ -820,19 +818,49 @@ def build_battery_ring() -> cq.Workplane:
                                   cx=0.0, cy=S.CASE_H / 2.0, z_min=S.Z_SPLIT_34)
     body = body.intersect(outer_clip)
 
-    # Carve clean rectangular 3000 mAh LiPo bay (X = -18.20..+18.20, Y = 15.00..81.50)
-    #   Creates flat inner D-profile faces on TL/TR posts while keeping BL/BR full OD 6.00 mm.
-    lipo_bay = (
+    # Full-length slide-out LiPo tunnel (X = -18.20..+18.20, Y = -0.50..81.50)
+    #   Creates flat D-profile inner faces on ALL 4 corner posts for bottom-exit swap!
+    slide_tunnel = (
         cq.Workplane("XY")
         .workplane(offset=S.Z_SPLIT_34 - 0.5)
-        .center(0.0, S.BAT_BAY_CY)
-        .rect(S.BAT_BAY_W, S.BAT_BAY_Y1 - S.BAT_BAY_Y0)
+        .center(0.0, (S.Y_IN_MAX - 0.50) / 2.0)
+        .rect(S.BAT_BAY_W, S.Y_IN_MAX + 0.50)
         .extrude(h_ring + 2.0)
     )
-    body = body.cut(lipo_bay)
+    body = body.cut(slide_tunnel)
 
-    # TL, TR, BL: Dia 2.30 mm M2 through-bores
-    for px, py in S.M2_POSTS_STACK:
+    # Bottom door outer rabbet opening (X = -18.20..+25.20, Y = -0.50..2.50)
+    door_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_34 - 0.5)
+        .center((S.DOOR_OPEN_X0 + S.DOOR_OPEN_X1) / 2.0, 1.00)
+        .rect(S.DOOR_OPEN_X1 - S.DOOR_OPEN_X0, 3.00)
+        .extrude(h_ring + 2.0)
+    )
+    body = body.cut(door_cut)
+
+    # Left interior catch pocket for Battery_Door_Bottom L-hook (X = -20.70..-18.20, Y = 2.50..4.50)
+    catch_cut = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_34 - 0.5)
+        .center((S.DOOR_CATCH_X0 + S.DOOR_OPEN_X0) / 2.0, (S.WALL_BOT + S.DOOR_CATCH_Y1) / 2.0)
+        .rect(S.DOOR_OPEN_X0 - S.DOOR_CATCH_X0, S.DOOR_CATCH_Y1 - S.WALL_BOT)
+        .extrude(h_ring + 2.0)
+    )
+    body = body.cut(catch_cut)
+
+    # Horizontal M2 Ruthex insert bore along +Y (Dia 3.20 x 5.00 mm at X=+22.20, Z=-31.25)
+    ins_bore = (
+        cq.Workplane("XZ")
+        .workplane(offset=-2.40)
+        .center(S.DOOR_INSERT_X, S.DOOR_INSERT_Z)
+        .circle(S.RUTHEX_M2_OD / 2.0)
+        .extrude(-5.10)
+    )
+    body = body.cut(ins_bore)
+
+    # ALL FOUR corner posts: plain Dia 2.30 mm M2 through-stack bores
+    for px, py in S.M2_POSTS_ALL:
         bore = (
             cq.Workplane("XY")
             .workplane(offset=S.Z_SPLIT_34 - 0.5)
@@ -842,18 +870,57 @@ def build_battery_ring() -> cq.Workplane:
         )
         body = body.cut(bore)
 
-    # BR: Full-height Dia 3.20 mm bore accepting 2 x M2 Ruthex inserts (top & bottom)
-    bx, by = S.M2_POST_BR
-    insert_bore = (
-        cq.Workplane("XY")
-        .workplane(offset=S.Z_SPLIT_34 - 0.5)
-        .center(bx, by)
-        .circle(S.RUTHEX_M2_OD / 2.0)
-        .extrude(h_ring + 1.0)
-    )
-    body = body.cut(insert_bore)
-
     return body
+
+
+# ==============================================================================
+# Piece 4: Battery_Door_Bottom (Option A field-swappable slide-out door)
+# ==============================================================================
+def build_battery_door_bottom() -> cq.Workplane:
+    """Bottom (-Y) door w/ left L-hook, center guide boss, & 1x M2 CSK screw."""
+    h_door = S.DOOR_Z_MAX - S.DOOR_Z_MIN  # 11.10 (prints upright on Z = -36.80)
+    x0 = S.DOOR_OPEN_X0 + S.DOOR_CLEAR    # -18.00
+    x1 = S.DOOR_OPEN_X1 - S.DOOR_CLEAR    # +25.00
+    pts = [
+        (x0, 0.00),
+        (x1, 0.00),
+        (x1, S.DOOR_THK),
+        (10.00, S.DOOR_THK),
+        (10.00, 4.20),
+        (-10.00, 4.20),
+        (-10.00, S.DOOR_THK),
+        (-16.20, S.DOOR_THK),
+        (-16.20, 4.30),
+        (-20.40, 4.30),
+        (-20.40, 2.70),
+        (x0, 2.70),
+    ]
+    door = (
+        cq.Workplane("XY")
+        .workplane(offset=S.DOOR_Z_MIN)
+        .polyline(pts)
+        .close()
+        .extrude(h_door)
+    )
+    # Horizontal M2 CSK bore along +Y at (X=+22.20, Z=-31.25), cone widening at Y=0.00
+    cyl = (
+        cq.Workplane("XZ")
+        .workplane(offset=0.50)
+        .center(S.DOOR_INSERT_X, S.DOOR_INSERT_Z)
+        .circle(S.HOLE_CLEAR_M2 / 2.0)
+        .extrude(-(S.DOOR_THK + 1.0))
+    )
+    cone_h = (S.M2_CSK_HEAD_D - S.HOLE_CLEAR_M2) / 2.0
+    cone = (
+        cq.Workplane("XZ")
+        .workplane(offset=0.05)
+        .center(S.DOOR_INSERT_X, S.DOOR_INSERT_Z)
+        .circle(S.M2_CSK_HEAD_D / 2.0 + 0.05)
+        .workplane(offset=-(cone_h + 0.05))
+        .circle(S.HOLE_CLEAR_M2 / 2.0)
+        .loft(combine=True)
+    )
+    return door.cut(cyl.union(cone))
 
 
 # ==============================================================================
@@ -1163,11 +1230,16 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
     )
     ws = ws.union(j7)
 
-    # 2. MJRTK-UM980 aluminum heatsink case
-    um980 = make_rounded_box(S.UM_W, S.UM_H, S.UM_Z_THK, 1.0,
-                             cx=S.UM_CX, cy=S.UM_CY, z_min=S.UM_Z_BOT)
+    # 2. Bare UM980 w/ Heatsink (real REF_UM980_Bare_w-HeatSink.step, centered X=0.00)
+    um_raw = cq.importers.importStep(str(REF_FILES["um980"]))
+    ubb = um_raw.val().BoundingBox()
+    um_cx_raw = 0.5 * (ubb.xmin + ubb.xmax)
+    um980 = (
+        um_raw.translate((-um_cx_raw, -ubb.ymin, 0.0))
+        .translate((S.UM_CX, S.UM_Y0, S.UM_Z_PCB_BOT))
+    )
 
-    # 3. TPS63020 buck-boost module
+    # 3. TPS63020 buck-boost module (Upper-Right landscape 26 x 18 mm)
     tps = (
         cq.Workplane("XY")
         .workplane(offset=S.TPS_Z_BOT)
@@ -1176,7 +1248,7 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
         .extrude(S.TPS_Z_THK)
     )
 
-    # 4. CR2032 wrapped coin cell (real REF-coin-cell.stp)
+    # 4. CR2032 wrapped coin cell (real REF-coin-cell.step, Upper-Left)
     cc = cq.importers.importStep(str(REF_FILES["coin_cell"]))
     cc_bb = cc.val().BoundingBox()
     cr2032 = (
@@ -1185,7 +1257,7 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
         .translate((S.RTC_CX, S.RTC_CY, S.Z_MID_FLOOR_TOP))
     )
 
-    # 5. SMA-F bulkhead flange (real REF-sma-female-gnss-connector.stp, D-flat at bottom -Z)
+    # 5. SMA-F bulkhead flange (real REF-sma-female-gnss-connector.step, D-flat at bottom -Z)
     sma_raw = cq.importers.importStep(str(REF_FILES["sma"]))
     smabb = sma_raw.val().BoundingBox()
     sma_cx = 0.5 * (smabb.xmin + smabb.xmax)
@@ -1196,9 +1268,20 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
         .translate((S.SMA_X, S.CASE_H - S.SMA_PAD_THK, S.SMA_Z))
     )
 
-    # 6. 3000 mAh 1S protected LiPo pouch cell
+    # 6. GPS Helix Antenna (real REF_GPS_Helix_Antenna.step mounted atop SMA-F)
+    hx_raw = cq.importers.importStep(str(REF_FILES["helix"]))
+    hbb = hx_raw.val().BoundingBox()
+    hcx = 0.5 * (hbb.xmin + hbb.xmax)
+    hcy = 0.5 * (hbb.ymin + hbb.ymax)
+    helix = (
+        hx_raw.translate((-hcx, -hcy, -hbb.zmin))
+        .rotate((0, 0, 0), (1, 0, 0), -90)
+        .translate((S.SMA_X, S.CASE_H + 7.50, S.SMA_Z))
+    )
+
+    # 7. 3000 mAh 1S protected LiPo pouch cell
     lipo = make_rounded_box(S.BAT_CELL_W, S.BAT_CELL_H, S.BAT_CELL_THK, 1.5,
-                            cx=0.0, cy=S.BAT_BAY_Y0 + 0.25 + S.BAT_CELL_H / 2.0,
+                            cx=0.0, cy=S.BAT_BAY_Y0 + 0.12 + S.BAT_CELL_H / 2.0,
                             z_min=S.BAT_BAY_Z_BOT + 0.25)
 
     return {
@@ -1207,6 +1290,7 @@ def build_hardware_refs() -> dict[str, cq.Workplane]:
         "tps63020": tps,
         "cr2032": cr2032,
         "sma": sma,
+        "helix": helix,
         "lipo_3000": lipo,
     }
 
@@ -1260,6 +1344,9 @@ def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
         ("Waveshare_Support_Frame", "Mid_Electronics_Box"),
         ("Waveshare_Support_Frame", "Battery_Ring"),
         ("Mid_Electronics_Box", "Battery_Ring"),
+        ("Battery_Ring", "Battery_Door_Bottom"),
+        ("Mid_Electronics_Box", "Battery_Door_Bottom"),
+        ("Battery_Back_Cover_Flat", "Battery_Door_Bottom"),
         ("Battery_Ring", "Battery_Back_Cover_Flat"),
         ("Battery_Ring", "Battery_Back_Cover_Pole"),
         ("Battery_Ring", "Battery_Back_Cover_Clip"),
@@ -1286,7 +1373,9 @@ def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
         ("Waveshare_Support_Frame", "tps63020"),
         ("Mid_Electronics_Box", "cr2032"),
         ("Mid_Electronics_Box", "sma"),
+        ("Mid_Electronics_Box", "helix"),
         ("Battery_Ring", "lipo_3000"),
+        ("Battery_Door_Bottom", "lipo_3000"),
         ("Mid_Electronics_Box", "lipo_3000"),
         ("Battery_Back_Cover_Flat", "lipo_3000"),
     ]
@@ -1296,7 +1385,7 @@ def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
         print(f"  {p_name:24s} vs REF_{r_name:14s}: overlap = {vol:8.4f} mm^3")
         assert vol <= 0.05, f"Hardware collision: {p_name} vs REF_{r_name} = {vol:.4f} mm^3"
 
-    # REF vs REF sanity checks inside Mid_Electronics_Box
+    # REF vs REF sanity checks
     ref_internal_pairs = [
         ("waveshare_28b", "um980"),
         ("waveshare_28b", "tps63020"),
@@ -1306,6 +1395,7 @@ def verify_assembly_and_refs(parts: dict[str, cq.Workplane],
         ("tps63020", "cr2032"),
         ("um980", "sma"),
         ("tps63020", "sma"),
+        ("sma", "helix"),
     ]
     for ra, rb in ref_internal_pairs:
         inter = refs[ra].intersect(refs[rb])
@@ -1346,7 +1436,7 @@ def export_2d_dxf(path: Path) -> None:
     add_rect(S.WS_CX, S.WS_CY, S.WS_GLASS_W, S.WS_GLASS_H, "WAVESHARE_28B")
     add_rect(S.WS_CX, S.WS_CY, S.WS_PCBA_W, S.WS_PCBA_H, "WAVESHARE_28B")
     add_rect(S.WS_CX, S.WS_CY, S.WS_LIP_OPEN_W, S.WS_LIP_OPEN_H, "WAVESHARE_28B")
-    add_rect(S.UM_CX, S.UM_CY, S.UM_W, S.UM_H, "MID_ELECTRONICS")
+    add_rect(S.UM_CX, S.UM_PCB_CY, S.UM_W, S.UM_PCB_H, "MID_ELECTRONICS")
     add_rect(S.TPS_CX, S.TPS_CY, S.TPS_W, S.TPS_H, "MID_ELECTRONICS")
     msp.add_circle((S.RTC_CX, S.RTC_CY), S.RTC_CELL_DIA / 2.0, dxfattribs={"layer": "MID_ELECTRONICS"})
     add_rect(S.BAT_SLOT_CX, S.BAT_SLOT_CY, S.BAT_SLOT_W, S.BAT_SLOT_H, "MID_ELECTRONICS")
@@ -1400,6 +1490,7 @@ def main() -> None:
         "Waveshare_Support_Frame": build_waveshare_support_frame(),
         "Mid_Electronics_Box":     build_mid_electronics_box(),
         "Battery_Ring":            build_battery_ring(),
+        "Battery_Door_Bottom":     build_battery_door_bottom(),
         "Battery_Back_Cover_Flat": build_battery_cover_flat(),
         "Battery_Back_Cover_Pole": build_battery_cover_pole(),
         "Battery_Back_Cover_Clip": build_battery_cover_clip(),
@@ -1423,6 +1514,7 @@ def main() -> None:
         ("Waveshare_Support_Frame", "waveshare_support_frame_print.stl", "back_down"),
         ("Mid_Electronics_Box",     "mid_electronics_box_print.stl",     "back_down"),
         ("Battery_Ring",            "battery_ring_print.stl",            "back_down"),
+        ("Battery_Door_Bottom",     "battery_door_bottom_print.stl",     "back_down"),
         ("Battery_Back_Cover_Flat", "battery_cover_flat_print.stl",      "back_down"),
         ("Battery_Back_Cover_Pole", "battery_cover_pole_print.stl",      "face_down"),
         ("Battery_Back_Cover_Clip", "battery_cover_clip_print.stl",      "face_down"),
@@ -1451,6 +1543,7 @@ def main() -> None:
             ("Waveshare_Support_Frame", cq.Color(0.26, 0.31, 0.38, 1.0)),
             ("Mid_Electronics_Box",     cq.Color(0.28, 0.33, 0.40, 1.0)),
             ("Battery_Ring",            cq.Color(0.16, 0.20, 0.24, 1.0)),
+            ("Battery_Door_Bottom",     cq.Color(0.15, 0.54, 0.50, 1.0)),
             *cover_parts,
             ("Side_Actuators",          cq.Color(0.92, 0.48, 0.12, 1.0)),
         ]
@@ -1458,10 +1551,11 @@ def main() -> None:
             assy.add(parts[pname], name=pname, color=color)
         for rname, rcolor in [
             ("waveshare_28b", cq.Color(0.08, 0.36, 0.26, 1.0)),
-            ("um980",         cq.Color(0.12, 0.12, 0.14, 1.0)),
+            ("um980",         cq.Color(0.12, 0.40, 0.28, 1.0)),
             ("tps63020",      cq.Color(0.12, 0.26, 0.56, 1.0)),
             ("cr2032",        cq.Color(0.86, 0.72, 0.16, 1.0)),
             ("sma",           cq.Color(0.84, 0.66, 0.18, 1.0)),
+            ("helix",         cq.Color(0.18, 0.20, 0.24, 1.0)),
             ("lipo_3000",     cq.Color(0.80, 0.68, 0.18, 1.0)),
         ]:
             assy.add(refs[rname], name=f"REF_{rname}", color=rcolor)

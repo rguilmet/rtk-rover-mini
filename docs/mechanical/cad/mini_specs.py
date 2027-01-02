@@ -1,23 +1,24 @@
-"""Single-source-of-truth parametric dimensions for RTK_Rover_Mini CAD v1.1.0.
+"""Single-source-of-truth parametric dimensions for RTK_Rover_Mini CAD v2.0.0.
 
 Coordinate system (millimeters, right-handed Z-up, front portrait view, USB-C down):
   X: centered [-30.0, +30.0] (+X right, -X left)
-  Y: bottom-to-top [0.0, 84.0] (+Y top RF crown, Y = 0.0 bottom UM980 USB-C face)
+  Y: bottom-to-top [0.0, 84.0] (+Y top RF crown, Y = 0.0 bottom dual USB-C & battery door)
   Z: Z = 0.00 at front display glass outer face, -Z backward into chassis
 
-Architecture (6-piece modular support-free PETG enclosure):
-  1A. Top_Dress_Cover         (Z =  0.00 ..  -5.40, prints face-down on Z = 0.00)
-  1B. Waveshare_Support_Frame (Z = -5.40 .. -13.00, prints back-down on Z = -13.00)
-  2.  Mid_Electronics_Box     (Z = -13.00 .. -25.50, prints back-down on Z = -25.50)
-  3.  Battery_Ring            (Z = -25.50 .. -37.00, prints back-down on Z = -37.00)
-  4.  Battery_Back_Cover_*    (Flat / Pole 1/4"-20 / Clip + Belt_Clip_Arm)
-  5.  Side_Actuators          (Captive RESET plunger, BOOT plunger, SW1 slide shuttle)
+Architecture (7-piece modular 100% support-free PETG enclosure):
+  1A. Top_Dress_Cover         (Z =  0.00 ..  -5.40, SW1 cap tab to -7.00, face-down)
+  1B. Waveshare_Support_Frame (Z = -5.40 .. -13.00, 4 corner M2 through-holes, back-down)
+  2.  Mid_Electronics_Box     (Z = -13.00 .. -25.50, bare UM980 centered, back-down)
+  3.  Battery_Ring            (Z = -25.50 .. -37.00, bottom slide-out tunnel, back-down)
+  4.  Battery_Door_Bottom     (Y =  0.00 ..  4.30, L-hook + 1x M2 CSK, upright Z-edge)
+  5.  Battery_Back_Cover_*    (Flat / Pole 1/4"-20 / Clip + Belt_Clip_Arm)
+  6.  Side_Actuators          (Captive RESET plunger, BOOT plunger, SW1 slide shuttle)
 """
 
 import os
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.2.0"
+__version__ = "v2.0.0"
 
 # ==============================================================================
 # Global Outer Envelope & Wall Standards
@@ -68,9 +69,9 @@ Z_SPLIT_12 = -13.00                               # Support_Frame / Mid_Electron
 DRESS_SKIRT_THK = 1.30                            # Outer skirt on dress cover (Z=-4.25..-5.40)
 DRESS_LIP_THK = 1.00                              # Upward lip on support frame (0.20 mm radial clear)
 DRESS_LIP_H = 0.95                                # Z = -5.40 .. -4.45 (0.20 mm below throat)
-DRESS_LIP_SKIP_SD = (29.00, 45.50)                # Omit lip across right-wall MicroSD slot
-DRESS_LIP_SKIP_SW1 = (16.00, 25.00)               # Omit lip across right-wall SW1 cap tab
-DRESS_LIP_SKIP_USBC = (-7.00, 7.00)               # Omit lip across bottom 2.8B USB-C slot
+DRESS_LIP_SKIP_SD = (27.00, 43.50)                # Omit lip across right-wall MicroSD slot
+DRESS_LIP_SKIP_SW1 = (14.20, 22.80)               # Omit lip across right-wall SW1 cap tab
+DRESS_LIP_SKIP_USBC = (-7.50, 7.50)               # Omit lip across bottom 2.8B USB-C slot
 SW1_CAP_TAB_CLEAR = 0.20                          # Side clearance for drop-in SW1 cap tab
 
 Z_MID_FLOOR_TOP = -23.50                          # 10.50 mm internal electronics bay
@@ -92,10 +93,10 @@ TAB_RECESS_DEPTH = 1.40
 TAB_INSET_FROM_OUTER = 0.90  # Centered at wall midpoint (offset 0.90..1.90 from outer)
 
 # ==============================================================================
-# Waveshare ESP32-S3-Touch-LCD-2.8B (Caliper-Locked Hardware Datums)
+# Waveshare ESP32-S3-Touch-LCD-2.8B (Shifted down to align USB-C w/ UM980_Bare)
 # ==============================================================================
 WS_CX = 0.00
-WS_CY = 42.65
+WS_CY = 40.50
 
 WS_GLASS_W = 52.90
 WS_GLASS_H = 71.30
@@ -110,8 +111,8 @@ WS_PCBA_H = 66.70
 WS_PCBA_THK = 1.60
 WS_PCBA_Z_TOP = -5.60
 WS_PCBA_Z_BOT = WS_PCBA_Z_TOP - WS_PCBA_THK         # -7.20
-WS_PCBA_Y_TOP = WS_CY + WS_PCBA_H / 2.0           # 76.00
-WS_PCBA_Y_BOT = WS_CY - WS_PCBA_H / 2.0           # 9.30
+WS_PCBA_Y_TOP = WS_CY + WS_PCBA_H / 2.0           # 73.85
+WS_PCBA_Y_BOT = WS_CY - WS_PCBA_H / 2.0           # 7.15
 
 # Glass drop-in pocket & 45-deg corbelled zero-pressure under-screen lip
 WS_GLASS_POCKET_CLEAR = 0.30
@@ -120,7 +121,7 @@ WS_GLASS_POCKET_H = WS_GLASS_H + 2.0 * WS_GLASS_POCKET_CLEAR  # 71.90
 WS_LIP_OPEN_W = WS_GLASS_POCKET_W - 2.0 * Z_LIP_CORBEL_H      # 50.10 (> 47.90 PCBA)
 WS_LIP_OPEN_H = WS_GLASS_POCKET_H - 2.0 * Z_LIP_CORBEL_H      # 68.50 (> 66.70 PCBA)
 
-# 4 x M2 threaded brass posts (Dia 4.00 mm, 40.90 x 59.70 mm center-to-center)
+# 4 x M2 threaded brass posts (Dia 4.00 mm, 40.90 x 59.70 mm) -- ALL 4 FREE!
 WS_POST_DX = 40.90
 WS_POST_DY = 59.70
 WS_POST_DIA = 4.00
@@ -129,100 +130,101 @@ WS_POST_COLLAR_OD = 6.20
 WS_POST_COLLAR_H = 0.90
 
 M2_POST_X = WS_POST_DX / 2.0                      # 20.45
-M2_POST_Y_TOP = WS_CY + WS_POST_DY / 2.0          # 72.50
-M2_POST_Y_BOT = WS_CY - WS_POST_DY / 2.0          # 12.80
+M2_POST_Y_TOP = WS_CY + WS_POST_DY / 2.0          # 70.35
+M2_POST_Y_BOT = WS_CY - WS_POST_DY / 2.0          # 10.65
 
 M2_POST_TL = (-M2_POST_X, M2_POST_Y_TOP)
 M2_POST_TR = (+M2_POST_X, M2_POST_Y_TOP)
 M2_POST_BL = (-M2_POST_X, M2_POST_Y_BOT)
 M2_POST_BR = (+M2_POST_X, M2_POST_Y_BOT)
 M2_POSTS_ALL = [M2_POST_TL, M2_POST_TR, M2_POST_BL, M2_POST_BR]
-M2_POSTS_STACK = [M2_POST_TL, M2_POST_TR, M2_POST_BL]  # Through-stack M2 x 30 mm
+M2_POSTS_STACK = M2_POSTS_ALL                     # All 4 through-stack M2 x 30 mm!
 
 # Left-side connectors (-X, reference geometry for clearance checks)
 WS_J7_X0 = -WS_PCBA_W / 2.0 + 3.72                # -20.23
 WS_J7_W = 5.08
 WS_J7_H = 30.48
-WS_J7_Y1 = WS_PCBA_Y_TOP - 8.81                   # 67.19
-WS_J7_Y0 = WS_J7_Y1 - WS_J7_H                     # 36.71
+WS_J7_Y1 = WS_PCBA_Y_TOP - 8.81                   # 65.04
+WS_J7_Y0 = WS_J7_Y1 - WS_J7_H                     # 34.56
 WS_J7_Z_BOT = -15.70                              # Unplugged female header bottom
 
-WS_J9_Y = WS_PCBA_Y_TOP - 42.00                   # 34.00 (SH1.0-2P RTC)
-WS_J2_Y = WS_PCBA_Y_TOP - 49.50                   # 26.50 (MX1.25-2P BAT)
+WS_J9_Y = WS_PCBA_Y_TOP - 42.00                   # 31.85 (SH1.0-2P RTC)
+WS_J2_Y = WS_PCBA_Y_TOP - 49.50                   # 24.35 (MX1.25-2P BAT)
 
-# Right-side cutouts (+X, Piece 1 wall; all roofs gable toward -Z_asm for face-down print)
-WS_RESET_Y = WS_PCBA_Y_TOP - 14.50                # 61.50
-WS_BOOT_Y = WS_PCBA_Y_TOP - 24.50                 # 51.50
+# Right-side cutouts (+X, Support_Frame & Dress_Cover)
+WS_RESET_Y = WS_PCBA_Y_TOP - 14.50                # 59.35
+WS_BOOT_Y = WS_PCBA_Y_TOP - 24.50                 # 49.35
 WS_BTN_Z_CTR = -8.70                              # ~7.00 behind glass back
 WS_BTN_BORE_DIA = 4.00
 
-WS_SD_Y0 = 30.50                                  # Covers photo 31.0..42.0 & caliper 32.5..43.5
-WS_SD_Y1 = 44.00
+WS_SD_Y0 = WS_PCBA_Y_BOT + 21.20                  # 28.35
+WS_SD_Y1 = WS_SD_Y0 + 13.50                       # 41.85
 WS_SD_Z_CTR = -4.70                               # ~3.00 behind glass back
 WS_SD_H = 2.20                                    # -3.60 .. -5.80
 
-WS_SW1_Y_ON = WS_PCBA_Y_TOP - 53.50               # 22.50
-WS_SW1_Y_OFF = WS_PCBA_Y_TOP - 57.50              # 18.50
-WS_SW1_Y_CTR = (WS_SW1_Y_ON + WS_SW1_Y_OFF) / 2.0 # 20.50
-WS_SW1_SLOT_W = 8.00                              # 16.50 .. 24.50
+WS_SW1_Y_ON = WS_PCBA_Y_TOP - 53.50               # 20.35
+WS_SW1_Y_OFF = WS_PCBA_Y_TOP - 57.50              # 16.35
+WS_SW1_Y_CTR = (WS_SW1_Y_ON + WS_SW1_Y_OFF) / 2.0 # 18.35
+WS_SW1_SLOT_W = 7.70                              # 14.50 .. 22.20 (clear of BR ledge 14.05)
 WS_SW1_SLOT_H = 3.40                              # -7.00 .. -10.40
 WS_SW1_Z_CTR = -8.70
 
-# Bottom-edge 2.8B USB-C cutout (-Y, Piece 1 wall)
+# Bottom-edge 2.8B USB-C cutout (-Y, Support_Frame, aligned X=0.00 w/ UM980_Bare)
 WS_USBC_X = 0.00
-WS_USBC_W = 12.00
+WS_USBC_W = 13.00
 WS_USBC_H = 6.40                                  # -5.50 .. -11.90
 WS_USBC_Z_CTR = -8.70
 
 # ==============================================================================
 # Mid_Electronics_Box Hardware (Z = -13.00 .. -25.50, Floor = -23.50 .. -25.50)
 # ==============================================================================
-# MJRTK-UM980 heatsink case (Right +X, flush bottom wall cutout)
-UM_W = 28.00
-UM_H = 48.00
-UM_Z_THK = 10.00
-UM_X0 = -1.50
-UM_X1 = UM_X0 + UM_W                              # +26.50
-UM_CX = (UM_X0 + UM_X1) / 2.0                     # +12.50
-UM_Y0 = 0.00                                      # Flush at bottom outer face
-UM_Y1 = UM_H                                      # 48.00
-UM_CY = (UM_Y0 + UM_Y1) / 2.0                     # 24.00
-UM_Z_BOT = Z_MID_FLOOR_TOP                        # -23.50
-UM_Z_TOP = UM_Z_BOT + UM_Z_THK                    # -13.50 (0.50 mm below Piece 1 BR shelf)
-UM_HEADER_Y1 = 58.00                              # 10.00 mm rigid 2x6 header (48..58)
-UM_BEND_BAY_Y1 = 69.50                            # 11.50 mm bend bay (58..69.5)
-UM_HOLE_DX = 22.00                                # Verify on calipers when 2nd UM980 arrives
-UM_HOLE_DY = 42.00
+# Bare UM980 w/ Heatsink (REF_UM980_Bare_w-HeatSink.step, centered X=0.00)
+UM_W = 25.40                                      # X = -12.70 .. +12.70 (4.75 clear of BL/BR)
+UM_PCB_H = 36.40
+UM_USBC_OVERHANG = 1.50                           # USB-C overhangs PCB by 1.50 mm toward -Y
+UM_H = UM_PCB_H + UM_USBC_OVERHANG                # 37.90 overall
+UM_CX = 0.00                                      # Aligned X = 0.00 w/ 2.8B USB-C!
+UM_Y0 = WALL_BOT                                  # 2.50 (USB-C front flush at inner bottom wall)
+UM_PCB_Y0 = UM_Y0 + UM_USBC_OVERHANG              # 4.00
+UM_PCB_CY = UM_PCB_Y0 + UM_PCB_H / 2.0            # 22.20 (PCB Y = 4.00 .. 40.40)
+UM_STANDOFF_H = 1.50                              # Clears -1.00 mm underside coax stub by 0.50 mm
+UM_STANDOFF_OD = 5.20
+UM_Z_PCB_BOT = Z_MID_FLOOR_TOP + UM_STANDOFF_H    # -22.00 (heatsink -13.30, IPEX tower -11.00)
+UM_HOLE_DX = 20.00                                # Exact STEP hole pitch (X = +/-10.00)
+UM_HOLE_DY = 31.00                                # Exact STEP hole pitch (Y = 6.70 & 37.70)
+UM_USBC_W = 12.50
+UM_USBC_H = 6.50
+UM_USBC_Z_CTR = -18.00                            # 9.30 mm vertical pitch below 2.8B USB-C (-8.70)
 
-# TPS63020 Buck-Boost module (Left -X, elevated 1.0 mm cradle)
-TPS_W = 18.00
-TPS_H = 26.00
+# TPS63020 Buck-Boost module (Upper-Right landscape 26 x 18 mm, elevated 1.0 mm cradle)
+TPS_W = 26.00                                     # X = +0.50 .. +26.50
+TPS_H = 18.00                                     # Y = 45.50 .. 63.50
 TPS_Z_THK = 5.00
-TPS_CX = -14.50                                   # X = -23.50 .. -5.50
-TPS_CY = 53.50                                    # Y = 40.50 .. 66.50
+TPS_CX = 13.50
+TPS_CY = 54.50
 TPS_CRADLE_H = 1.00
 TPS_Z_BOT = Z_MID_FLOOR_TOP + TPS_CRADLE_H        # -22.50
 TPS_Z_TOP = TPS_Z_BOT + TPS_Z_THK                 # -17.50
 
-# CR2032 Wrapped Coin Cell (Left -X, split C-clip retaining cradle matching REF-coin-cell.stp)
+# CR2032 Wrapped Coin Cell (Upper-Left, split C-clip matching REF-coin-cell.step)
 RTC_CELL_DIA = 21.50
 RTC_CELL_H = 4.00
-RTC_CX = -14.20                                   # X_cradle = -26.35 .. -2.05
-RTC_CY = 28.00                                    # Y_cradle = 15.85 .. 40.15
+RTC_CX = -15.20
+RTC_CY = 53.50
 RTC_CRADLE_ID = 22.30
 RTC_CRADLE_OD = 24.30                             # 1.00 mm radial clip wall
 RTC_CRADLE_H = 3.80
-RTC_BOOT_ROT_DEG = 15.0                           # Rotates 11.50 mm boot clear of BL boss & UM980
-RTC_GAP_ANGLE_DEG = 285.0                         # -90 + 15 deg opening for shrink-boot tail
+RTC_BOOT_ROT_DEG = -15.0                          # Tail points down-left into open left bay
+RTC_GAP_ANGLE_DEG = 255.0                         # 270 - 15 deg opening for shrink-boot tail
 RTC_GAP_WIDTH = 13.00                             # 0.75 mm/side around 11.50 mm shrink-boot
 
-# BAT_SLOT (battery wire pass-through floor slot in Mid_Electronics_Box)
-BAT_SLOT_CX = -9.50
-BAT_SLOT_CY = 7.00
-BAT_SLOT_W = 12.00                                # -15.50 .. -3.50
-BAT_SLOT_H = 6.00                                 # 4.00 .. 10.00
+# BAT_SLOT (vertical pass-through slot in open bottom-left bay -> bottom wire bay)
+BAT_SLOT_CX = -15.10                              # X = -17.20 .. -13.00
+BAT_SLOT_CY = 9.50                                # Y = 4.75 .. 14.25
+BAT_SLOT_W = 4.20
+BAT_SLOT_H = 9.50
 
-# Top-Center SMA-F Bulkhead (X = 0.00, Y = 84.00; D-flat toward +Z_asm for back-down print)
+# Top-Center SMA-F Bulkhead (X = 0.00, Y = 84.00; round hole w/ bottom -Z D-flat)
 SMA_X = 0.00
 SMA_Z = -18.25
 SMA_BORE_DIA = 6.60
@@ -231,21 +233,32 @@ SMA_PAD_W = 14.00                                 # Local thickened pad (-7.0 ..
 SMA_PAD_THK = 3.50                                # Y = 80.50 .. 84.00
 
 # ==============================================================================
-# Battery_Ring (Z = -25.50 .. -37.00) & 3000 mAh Protected 1S LiPo
+# Battery_Ring (Z = -25.50 .. -37.00) & Option A Bottom Slide-Out Battery Door
 # ==============================================================================
 BAT_CELL_W = 36.00
 BAT_CELL_H = 66.00
 BAT_CELL_THK = 11.00
-BAT_BAY_W = 36.40                                 # X = -18.20 .. +18.20
-BAT_BAY_Y0 = 15.00                                # Leaves Y = 2.50..15.00 wire bay over BAT_SLOT
-BAT_BAY_Y1 = Y_IN_MAX                             # 81.50 (66.50 mm bay height)
-BAT_BAY_CY = (BAT_BAY_Y0 + BAT_BAY_Y1) / 2.0      # 48.25
+BAT_BAY_W = 36.40                                 # X = -18.20 .. +18.20 slide channel
+BAT_BAY_Y0 = 15.25                                # Wire bay Y = 4.50..15.25 inside door
+BAT_BAY_Y1 = Y_IN_MAX                             # 81.50 (66.25 mm for 66.0 mm cell)
+BAT_BAY_CY = (BAT_BAY_Y0 + BAT_BAY_Y1) / 2.0      # 48.375
 BAT_BAY_Z_BOT = Z_SPLIT_34                        # -37.00
 
+# Option A Bottom (-Y) Slide-Out Battery Door (Battery_Door_Bottom)
+DOOR_OPEN_X0 = -18.20
+DOOR_OPEN_X1 = 25.20                              # Leaves 4.80 mm right corner frame inside R4.5
+DOOR_CLEAR = 0.20
+DOOR_THK = 2.50                                   # Outer face flush at Y = 0.00
+DOOR_Z_MIN = Z_SPLIT_34 + DOOR_CLEAR              # -36.80
+DOOR_Z_MAX = Z_SPLIT_23 - DOOR_CLEAR              # -25.70 (11.10 mm tall, upright print)
+DOOR_INSERT_X = 22.20                             # Horizontal M2 Ruthex insert (2.0 clear of BR)
+DOOR_INSERT_Z = (Z_SPLIT_23 + Z_SPLIT_34) / 2.0   # -31.25
+DOOR_CATCH_X0 = -20.70                            # Left interior catch pocket
+DOOR_CATCH_Y1 = 4.50
+
 # ==============================================================================
-# Interchangeable Rear Covers (Piece 4A Flat, 4B Pole 1/4"-20, 4C Clip + Arm)
+# Interchangeable Rear Covers (Piece 5A Flat, 5B Pole 1/4"-20, 5C Clip + Arm)
 # ==============================================================================
-# 4B Pole cover: reinforced stadium boss with 1/4"-20 Ruthex + anti-rotation pin bore
 POLE_BOSS_W = 16.00
 POLE_BOSS_H = 31.00
 POLE_BOSS_CY = 37.50                              # Y = 22.00 .. 53.00
@@ -255,7 +268,6 @@ POLE_ANTIROT_Y = 30.00                            # 15.00 mm below 1/4"-20 cente
 POLE_ANTIROT_DIA = 4.00
 POLE_ANTIROT_DEPTH = 6.00
 
-# 4C Clip cover: raised spine w/ 2 x M2 Ruthex inserts (24.0 mm pitch) + spring arm
 CLIP_SPINE_W = 16.00
 CLIP_SPINE_H = 36.00
 CLIP_SPINE_CY = 40.00                             # Y = 22.00 .. 58.00
@@ -268,14 +280,14 @@ ARM_BASE_THK = 3.00
 ARM_LEAF_THK = 2.60
 
 # ==============================================================================
-# Piece 5 Side_Actuators (Captive RESET, BOOT plungers + SW1 slide shuttle)
+# Piece 6 Side_Actuators (Captive RESET, BOOT plungers + SW1 slide shuttle)
 # ==============================================================================
 PLUNGER_SHAFT_DIA = 3.50
 PLUNGER_FLANGE_DIA = 5.40
 PLUNGER_TIP_DIA = 2.80
 PLUNGER_PROUD = 0.80
 
-SW1_SHUTTLE_FLANGE_Y = 4.60                       # Travels +/-1.70 inside 8.00 mm slot
+SW1_SHUTTLE_FLANGE_Y = 4.60
 SW1_SHUTTLE_FLANGE_Z = 4.80                       # -6.30 .. -11.10 (0.17 mm clear of BR shelf)
 SW1_SHUTTLE_STEM_Y = 3.60
 SW1_SHUTTLE_STEM_Z = 2.85                         # 0.275 mm clear in 3.40 mm slot
@@ -286,6 +298,6 @@ SW1_SHUTTLE_PROUD = 1.00
 if __name__ == "__main__":
     print(f"=== {__filename__} {__version__} ===")
     print(f"Envelope: {CASE_W:.1f} x {CASE_H:.1f} x {abs(Z_REAR_OUTER_FLAT):.1f} mm")
-    print(f"Lip opening: {WS_LIP_OPEN_W:.2f} x {WS_LIP_OPEN_H:.2f} mm "
-          f"(PCBA {WS_PCBA_W:.2f} x {WS_PCBA_H:.2f} mm, glass {WS_GLASS_W:.2f} x {WS_GLASS_H:.2f} mm)")
-    print(f"M2 Posts: {M2_POSTS_ALL}")
+    print(f"WS_CY={WS_CY:.2f}, Posts Y={M2_POST_Y_BOT:.2f}/{M2_POST_Y_TOP:.2f}, all 4 M2 stack-through!")
+    print(f"UM980_Bare CX={UM_CX:.2f}, PCB Y=[{UM_PCB_Y0:.2f},{UM_PCB_Y0+UM_PCB_H:.2f}], "
+          f"USB-C aligned at X=0.00")

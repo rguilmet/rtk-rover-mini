@@ -1,6 +1,6 @@
-"""Render OpenSCAD Manifold preview PNGs for RTK_Rover_Mini CAD v1.2.0.
+"""Render OpenSCAD Manifold preview PNGs for RTK_Rover_Mini CAD v2.0.0.
 
-Discovers openscad.com dynamically (no hardcoded user paths) and renders 5
+Discovers openscad.com dynamically (no hardcoded user paths) and renders 6
 high-resolution PNG views into docs/mechanical/cad/previews/ with
 --backend=Manifold --hardwarnings --render.
 """
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v1.2.0"
+__version__ = "v2.0.0"
 
 CAD_DIR = Path(__file__).resolve().parent
 SCAD_PATH = CAD_DIR / "rtk_rover_mini_enclosure.scad"
@@ -20,7 +20,6 @@ PREVIEW_DIR = CAD_DIR / "previews"
 
 
 def find_openscad() -> str:
-    """Locate openscad.com console wrapper without hardcoding user directories."""
     on_path = shutil.which("openscad.com")
     if on_path:
         return on_path
@@ -64,8 +63,7 @@ def render_view(openscad_bin: str, out_name: str, part: str, camera: str,
         raise RuntimeError(f"OpenSCAD render failed for {out_name} (rc={res.returncode})")
     if res.stderr.strip():
         print(f"    stderr: {res.stderr.strip()}")
-    size_kb = out_path.stat().st_size / 1024.0
-    print(f"    [OK] {out_name} ({size_kb:.1f} KB)")
+    print(f"    [OK] {out_name} ({out_path.stat().st_size / 1024.0:.1f} KB)")
 
 
 def main() -> None:
@@ -78,8 +76,8 @@ def main() -> None:
         (
             "cad_preview_exploded.png",
             "all",
-            "0,42,-8,62,0,38,500",
-            ['COVER_OPT="pole"', "SHOW_HARDWARE=true", "EXPLODE_MM=26"],
+            "0,50,-8,62,0,38,560",
+            ['COVER_OPT="pole"', "SHOW_HARDWARE=true", "SHOW_ANTENNA=true", "EXPLODE_MM=24"],
         ),
         (
             "cad_preview_bench_open.png",
@@ -90,8 +88,14 @@ def main() -> None:
         (
             "cad_preview_front_right.png",
             "all",
-            "0,42,-20,58,0,52,200",
-            ['COVER_OPT="flat"', "SHOW_HARDWARE=true", "EXPLODE_MM=0"],
+            "0,48,-20,62,0,40,260",
+            ['COVER_OPT="flat"', "SHOW_HARDWARE=true", "SHOW_ANTENNA=true", "EXPLODE_MM=0"],
+        ),
+        (
+            "cad_preview_bottom_door.png",
+            "bottom_door_open",
+            "0,14,-22,108,0,28,255",
+            ["SHOW_HARDWARE=true"],
         ),
         (
             "cad_preview_rear_covers.png",

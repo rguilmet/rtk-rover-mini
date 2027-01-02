@@ -2,6 +2,16 @@
 
 All notable changes to `RTK_Rover_Mini` are documented in this file.
 
+## [v0.5.0] - 2027-01-02
+### Changed & Added
+- **Bare-`UM980` 4-Through-Hole Redesign, Aligned Dual `USB-C`, & Option A Bottom Slide-Out Battery Door (`[docs/mechanical/cad v2.0.0]`):**
+  - Renamed `REF-coin-cell.stp` and `REF-sma-female-gnss-connector.stp` to `.step` for naming consistency; integrated newly added `REF_UM980_Bare_w-HeatSink.step` (`25.40 x 37.90 x 12.00 mm`) and `REF_GPS_Helix_Antenna.step` (`Dia 28.00 x 59.50 mm`) into CadQuery collision checks and Solid Edge assemblies.
+  - Centered bare `UM980` (`X = 0.00`, `4 x 1.50 mm` floor standoffs at exact `20.0 x 31.0 mm` pitch, direct-soldered wires) and shifted `Waveshare 2.8B` (`WS_CY = 40.50`) so both `USB-C` ports stack symmetrically in the same bottom access plane (`X = 0.00`, `9.30 mm` vertical pitch).
+  - Freed **all `4` corner `M2` through-posts (`TL, TR, BL, BR`)** -- eliminated hidden `BR` CSK screws and dual `BR` Ruthex inserts; `4 x M2 x 30 mm` screws clamp the full stack cleanly.
+  - Repacked `Mid_Electronics_Box`: `CR2032` upper-left (`-15.20, 53.50`, `-15 deg`, `255 deg` / `13.0 mm` C-clip gap), `TPS63020` landscape upper-right (`+13.50, 54.50`), and vertical `BAT_SLOT` (`-15.10, 9.50`) in the open bottom-left bay.
+  - Added **Option A `Battery_Door_Bottom`** (upright support-free print, integral left L-hook, center guide boss, single right horizontal `M2` Ruthex insert at `X = +22.20, Z = -31.25`) paired with a full-length `36.40 mm` slide-out tunnel in `Battery_Ring` for field battery replacement without removing the rear `1/4"-20` pole mount.
+  - Verified `10/10` single-solid checks (`Side_Actuators` = `3`), **`40 / 40`** pairwise boolean checks at **`0.0000 mm^3` overlap**, `5` OpenSCAD Manifold STL checks (`Status: NoError`), and `6` visually inspected `--render` previews (incl. new `cad_preview_bottom_door.png`).
+
 ## [v0.4.0] - 2026-12-28
 ### Changed
 - **Round Button Holes, Support-Free `SW1` Cap Tab, Bottom-D `SMA-F`, and Dual-Insert `BR` `M2` Joint (`[docs/mechanical/cad v1.2.0]`):**
