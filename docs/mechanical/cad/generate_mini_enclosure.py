@@ -29,7 +29,7 @@ import ezdxf
 import mini_specs as S
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v2.0.0"
+__version__ = "v2.1.0"
 
 CAD_DIR = Path(__file__).resolve().parent
 STEP_DIR = CAD_DIR / "step"
@@ -802,6 +802,41 @@ def build_battery_ring() -> cq.Workplane:
     )
     body = body.union(ins_blk)
 
+    # Continuous interior side guide walls (prevent 3000 mAh LiPo twisting on removal)
+    #   Left starts at Y = DOOR_CATCH_Y1 (4.50) behind catch pocket; right starts at Y = 2.50.
+    half_bay = S.BAT_BAY_W / 2.0                                # 18.20
+    gw_thk = S.BAT_GUIDE_WALL_THK                               # 1.60
+    gw_left = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_34)
+        .center(-half_bay - gw_thk / 2.0, (S.DOOR_CATCH_Y1 + S.Y_IN_MAX) / 2.0)
+        .rect(gw_thk, S.Y_IN_MAX - S.DOOR_CATCH_Y1)
+        .extrude(h_ring)
+    )
+    gw_right = (
+        cq.Workplane("XY")
+        .workplane(offset=S.Z_SPLIT_34)
+        .center(half_bay + gw_thk / 2.0, (S.WALL_BOT + S.Y_IN_MAX) / 2.0)
+        .rect(gw_thk, S.Y_IN_MAX - S.WALL_BOT)
+        .extrude(h_ring)
+    )
+    body = body.union(gw_left).union(gw_right)
+
+    # Mid-span lateral stiffening ribs connecting guide walls to outer perimeter walls
+    rib_x_out = S.X_IN + 0.20
+    rib_x_in = half_bay + gw_thk - 0.20
+    rib_w = rib_x_out - rib_x_in
+    rib_cx = (rib_x_in + rib_x_out) / 2.0
+    for sx in (-1.0, 1.0):
+        rib = (
+            cq.Workplane("XY")
+            .workplane(offset=S.Z_SPLIT_34)
+            .center(sx * rib_cx, S.BAT_GUIDE_RIB_Y)
+            .rect(rib_w, gw_thk)
+            .extrude(h_ring)
+        )
+        body = body.union(rib)
+
     # Upward alignment tabs (Z = -25.50 .. -24.60, 0.90 mm tall)
     for cx, cy, wx, wy in _tab_specs_23():
         tab = (
@@ -877,7 +912,7 @@ def build_battery_ring() -> cq.Workplane:
 # Piece 4: Battery_Door_Bottom (Option A field-swappable slide-out door)
 # ==============================================================================
 def build_battery_door_bottom() -> cq.Workplane:
-    """Bottom (-Y) door w/ left L-hook, center guide boss, & 1x M2 CSK screw."""
+    """Bottom (-Y) door w/ left L-hook, partial-height shelf, right guide tab, & 1x M2 CSK."""
     h_door = S.DOOR_Z_MAX - S.DOOR_Z_MIN  # 11.10 (prints upright on Z = -36.80)
     x0 = S.DOOR_OPEN_X0 + S.DOOR_CLEAR    # -18.00
     x1 = S.DOOR_OPEN_X1 - S.DOOR_CLEAR    # +25.00
@@ -885,10 +920,10 @@ def build_battery_door_bottom() -> cq.Workplane:
         (x0, 0.00),
         (x1, 0.00),
         (x1, S.DOOR_THK),
-        (10.00, S.DOOR_THK),
-        (10.00, 4.20),
-        (-10.00, 4.20),
-        (-10.00, S.DOOR_THK),
+        (18.00, S.DOOR_THK),
+        (18.00, 4.20),
+        (16.20, 4.20),
+        (16.20, S.DOOR_THK),
         (-16.20, S.DOOR_THK),
         (-16.20, 4.30),
         (-20.40, 4.30),
@@ -902,6 +937,20 @@ def build_battery_door_bottom() -> cq.Workplane:
         .close()
         .extrude(h_door)
     )
+    # Partial-height retention shelf (Z = -36.80..-33.20, flat on bed -> support-free).
+    # Leaves 7.70 mm vertical headroom (-33.20..-25.50) and full left corner open
+    # beneath BAT_SLOT for the Waveshare extension cable & mated inline connector.
+    shelf_y0 = S.DOOR_THK - 0.10
+    shelf = (
+        cq.Workplane("XY")
+        .workplane(offset=S.DOOR_Z_MIN)
+        .center((S.DOOR_SHELF_X0 + S.DOOR_SHELF_X1) / 2.0,
+                (shelf_y0 + S.DOOR_SHELF_Y1) / 2.0)
+        .rect(S.DOOR_SHELF_X1 - S.DOOR_SHELF_X0, S.DOOR_SHELF_Y1 - shelf_y0)
+        .extrude(S.DOOR_SHELF_H)
+    )
+    door = door.union(shelf)
+
     # Horizontal M2 CSK bore along +Y at (X=+22.20, Z=-31.25), cone widening at Y=0.00
     cyl = (
         cq.Workplane("XZ")

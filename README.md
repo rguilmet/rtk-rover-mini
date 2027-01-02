@@ -1,6 +1,6 @@
-# RTK_Rover_Mini (`v0.5.0`)
+# RTK_Rover_Mini (`v0.5.1`)
 
-![Version](https://img.shields.io/badge/Version-v0.5.0-blue.svg)
+![Version](https://img.shields.io/badge/Version-v0.5.1-blue.svg)
 ![Hardware](https://img.shields.io/badge/Hardware-Waveshare%20ESP32--S3--Touch--LCD--2.8B-0284c7.svg)
 ![GNSS](https://img.shields.io/badge/GNSS-MJRTK--UM980-0d9488.svg)
 ![Core](https://img.shields.io/badge/Field__Instrument__Core-%3E%3Dv1.4.0-10b981.svg)
@@ -12,7 +12,7 @@ Designed to augment standalone phone GNSS with centimeter-level RTK positioning,
 
 ---
 
-## Hardware Baseline (`v0.5.0` Bare-`UM980` CAD Complete)
+## Hardware Baseline (`v0.5.1` Bare-`UM980` CAD Complete)
 
 | Subsystem | Component | Key Specs / Notes |
 | :--- | :--- | :--- |
@@ -26,7 +26,7 @@ Designed to augment standalone phone GNSS with centimeter-level RTK positioning,
 
 ## Documentation & Design Artifacts
 
-- **Production 7-Piece Support-Free Enclosure CAD (`CAD v2.0.0`):** [`docs/mechanical/cad/README.md`](docs/mechanical/cad/README.md) ([Exploded](docs/mechanical/cad/previews/cad_preview_exploded.png) | [Front-Right](docs/mechanical/cad/previews/cad_preview_front_right.png) | [Bottom Door](docs/mechanical/cad/previews/cad_preview_bottom_door.png) | [Print Plates](docs/mechanical/cad/previews/cad_preview_print_plates.png))
+- **Production 7-Piece Support-Free Enclosure CAD (`CAD v2.1.0`):** [`docs/mechanical/cad/README.md`](docs/mechanical/cad/README.md) ([Exploded](docs/mechanical/cad/previews/cad_preview_exploded.png) | [Front-Right](docs/mechanical/cad/previews/cad_preview_front_right.png) | [Bottom Door](docs/mechanical/cad/previews/cad_preview_bottom_door.png) | [Print Plates](docs/mechanical/cad/previews/cad_preview_print_plates.png))
 - **System Wiring & Pin Map (`v0.5.0`):** [`docs/schematics/system_wiring_schematics.md`](docs/schematics/system_wiring_schematics.md) ([PNG](docs/schematics/wiring_diagram_28b_current.png) | [SVG](docs/schematics/wiring_diagram_28b_current.svg))
 - **Concept 3 5-Piece Mechanical Layout (`60.0 x 84.0 x 39.5 mm`):** [`docs/mechanical/concept_layout.md`](docs/mechanical/concept_layout.md) ([PNG](docs/mechanical/mechanical_layout_28b_concept3.png) | [SVG](docs/mechanical/mechanical_layout_28b_concept3.svg))
 - **Archived Concept Iterations:** [`docs/mechanical/archive/README.md`](docs/mechanical/archive/README.md) (`1.47"` pod -> `2.8B` Flat 2-Deck -> `2.8B` Narrow 3-Deck)
@@ -58,7 +58,7 @@ python scripts/generate_concept_diagrams.py
 
 ## Planned Next Milestones
 
-1. Test-print `CAD v2.0.0` PETG parts (supports OFF) and dry-fit the bare `UM980`, `2.8B`, dual bottom `USB-C` cables, and slide-out `Battery_Door_Bottom`.
+1. Test-print `CAD v2.1.0` PETG parts (supports OFF) and dry-fit the bare `UM980`, `2.8B`, dual bottom `USB-C` cables, and slide-out `Battery_Door_Bottom`.
 2. Scaffold minimal single-antenna `UM980` + `FICP v1.0.0` BLE firmware on `Field_Instrument_Core` (`waveshare_s3_28b.h`) with 1-screen status UI and `30 s` backlight auto-dim.
 
 ---

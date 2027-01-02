@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/rguilmet/rtk-rover-mini"
 url: "https://github.com/rguilmet/rtk-rover-mini"
 license: "GPL-3.0"
-version: "0.5.0"
+version: "0.5.1"
 date-released: "2027-01-02"
 keywords:
   - "rtk-gnss"

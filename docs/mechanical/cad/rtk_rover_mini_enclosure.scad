@@ -1,6 +1,6 @@
 // =============================================================================
-// RTK_Rover_Mini 7-Piece Enclosure v2.0.0 (PETG Support-Free, Bare UM980)
-// Parametric OpenSCAD Manifold mirror of mini_specs.py v2.0.0
+// RTK_Rover_Mini 7-Piece Enclosure v2.1.0 (PETG Support-Free, Bare UM980)
+// Parametric OpenSCAD Manifold mirror of mini_specs.py v2.1.0
 // Coordinate origin: X = [-30..+30], Y = [0..84], Z = 0 front glass (-Z rear)
 // Units: millimeters (mm)
 // =============================================================================
@@ -120,12 +120,15 @@ SMA_PAD_W = 14.00; SMA_PAD_THK = 3.50;
 // --- Battery_Ring & Option A Bottom Slide-Out Door ---
 BAT_CELL_W = 36.00; BAT_CELL_H = 66.00; BAT_CELL_THK = 11.00;
 BAT_BAY_W = 36.40; BAT_BAY_Y0 = 15.25; BAT_BAY_Y1 = 81.50;
+BAT_GUIDE_WALL_THK = 1.60; BAT_GUIDE_RIB_Y = 40.50;
 
 DOOR_OPEN_X0 = -18.20; DOOR_OPEN_X1 = 25.20; DOOR_CLEAR = 0.20; DOOR_THK = 2.50;
 DOOR_Z_MIN = Z_SPLIT_34 + DOOR_CLEAR;         // -36.80
 DOOR_Z_MAX = Z_SPLIT_23 - DOOR_CLEAR;         // -25.70
 DOOR_INSERT_X = 22.20; DOOR_INSERT_Z = (Z_SPLIT_23 + Z_SPLIT_34) / 2;
 DOOR_CATCH_X0 = -20.70; DOOR_CATCH_Y1 = 4.50;
+DOOR_SHELF_X0 = -10.00; DOOR_SHELF_X1 = 14.00;
+DOOR_SHELF_Y1 = 14.80; DOOR_SHELF_H = 3.60;
 
 // --- Rear Covers ---
 POLE_BOSS_W = 16.00; POLE_BOSS_H = 31.00; POLE_BOSS_CY = 37.50; POLE_BOSS_PROTRUDE = 13.00;
@@ -395,6 +398,19 @@ module battery_ring() {
                 // Right horizontal M2 Ruthex anchor block
                 translate([BAT_BAY_W / 2, 2.0, Z_SPLIT_34])
                     cube([28.0 - BAT_BAY_W / 2, 5.5, BAT_RING_H]);
+                // Continuous interior side guide walls (prevent LiPo twist)
+                translate([-BAT_BAY_W / 2 - BAT_GUIDE_WALL_THK, DOOR_CATCH_Y1, Z_SPLIT_34])
+                    cube([BAT_GUIDE_WALL_THK, Y_IN_MAX - DOOR_CATCH_Y1, BAT_RING_H]);
+                translate([BAT_BAY_W / 2, WALL_BOT, Z_SPLIT_34])
+                    cube([BAT_GUIDE_WALL_THK, Y_IN_MAX - WALL_BOT, BAT_RING_H]);
+                // Mid-span lateral stiffening ribs
+                for (sx = [-1, 1]) {
+                    rib_in = BAT_BAY_W / 2 + BAT_GUIDE_WALL_THK - 0.2;
+                    rib_out = X_IN + 0.2;
+                    translate([sx > 0 ? rib_in : -rib_out,
+                               BAT_GUIDE_RIB_Y - BAT_GUIDE_WALL_THK / 2, Z_SPLIT_34])
+                        cube([rib_out - rib_in, BAT_GUIDE_WALL_THK, BAT_RING_H]);
+                }
                 tabs_23(0, Z_SPLIT_23 - 0.05, 0.95);
             }
         }
@@ -422,12 +438,16 @@ module battery_door_bottom() {
     x1 = DOOR_OPEN_X1 - DOOR_CLEAR;
     pts = [
         [x0, 0.00], [x1, 0.00], [x1, DOOR_THK],
-        [10.00, DOOR_THK], [10.00, 4.20], [-10.00, 4.20], [-10.00, DOOR_THK],
+        [18.00, DOOR_THK], [18.00, 4.20], [16.20, 4.20], [16.20, DOOR_THK],
         [-16.20, DOOR_THK], [-16.20, 4.30], [-20.40, 4.30], [-20.40, 2.70], [x0, 2.70],
     ];
     cone_h = (M2_CSK_HEAD_D - HOLE_CLEAR_M2) / 2;
     difference() {
-        translate([0, 0, DOOR_Z_MIN]) linear_extrude(height = DOOR_Z_MAX - DOOR_Z_MIN) polygon(pts);
+        union() {
+            translate([0, 0, DOOR_Z_MIN]) linear_extrude(height = DOOR_Z_MAX - DOOR_Z_MIN) polygon(pts);
+            translate([DOOR_SHELF_X0, DOOR_THK - 0.10, DOOR_Z_MIN])
+                cube([DOOR_SHELF_X1 - DOOR_SHELF_X0, DOOR_SHELF_Y1 - (DOOR_THK - 0.10), DOOR_SHELF_H]);
+        }
         translate([DOOR_INSERT_X, -0.5, DOOR_INSERT_Z]) rotate([-90, 0, 0]) cylinder(h = DOOR_THK + 1.0, d = HOLE_CLEAR_M2);
         translate([DOOR_INSERT_X, -0.05, DOOR_INSERT_Z]) rotate([-90, 0, 0]) cylinder(h = cone_h + 0.05, d1 = M2_CSK_HEAD_D + 0.1, d2 = HOLE_CLEAR_M2);
     }
@@ -603,7 +623,7 @@ if (PART == "all") {
     translate([-110, -98, 39.50]) color([0.22, 0.26, 0.32]) battery_cover_flat();
     translate([ -36, -98, -37.00]) color([0.20, 0.36, 0.48]) place_on_bed("face_down") battery_cover_pole();
     translate([  38, -98, -37.00]) color([0.20, 0.42, 0.38]) place_on_bed("face_down") battery_cover_clip();
-    translate([ 112, -16, 36.80]) color([0.15, 0.56, 0.50]) battery_door_bottom();
+    translate([ 112, -20, 36.80]) color([0.15, 0.56, 0.50]) battery_door_bottom();
     translate([ 148, -108,  7.00]) color([0.14, 0.16, 0.19]) place_on_bed("side_yz") belt_clip_arm();
     translate([ 158,  10, 31.05]) color([0.92, 0.48, 0.12]) rotate([0, 90, 0]) side_actuators();
 } else if (PART == "dress_cover_print") { translate([0, 0, 0]) place_on_bed("face_down") top_dress_cover();

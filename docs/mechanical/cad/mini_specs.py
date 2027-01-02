@@ -1,4 +1,4 @@
-"""Single-source-of-truth parametric dimensions for RTK_Rover_Mini CAD v2.0.0.
+"""Single-source-of-truth parametric dimensions for RTK_Rover_Mini CAD v2.1.0.
 
 Coordinate system (millimeters, right-handed Z-up, front portrait view, USB-C down):
   X: centered [-30.0, +30.0] (+X right, -X left)
@@ -9,8 +9,8 @@ Architecture (7-piece modular 100% support-free PETG enclosure):
   1A. Top_Dress_Cover         (Z =  0.00 ..  -5.40, SW1 cap tab to -7.00, face-down)
   1B. Waveshare_Support_Frame (Z = -5.40 .. -13.00, 4 corner M2 through-holes, back-down)
   2.  Mid_Electronics_Box     (Z = -13.00 .. -25.50, bare UM980 centered, back-down)
-  3.  Battery_Ring            (Z = -25.50 .. -37.00, bottom slide-out tunnel, back-down)
-  4.  Battery_Door_Bottom     (Y =  0.00 ..  4.30, L-hook + 1x M2 CSK, upright Z-edge)
+  3.  Battery_Ring            (Z = -25.50 .. -37.00, interior guide walls + ribs, back-down)
+  4.  Battery_Door_Bottom     (Y =  0.00 .. 14.80, L-hook + shelf + 1x M2 CSK, upright)
   5.  Battery_Back_Cover_*    (Flat / Pole 1/4"-20 / Clip + Belt_Clip_Arm)
   6.  Side_Actuators          (Captive RESET plunger, BOOT plunger, SW1 slide shuttle)
 """
@@ -18,7 +18,7 @@ Architecture (7-piece modular 100% support-free PETG enclosure):
 import os
 
 __filename__ = os.path.basename(__file__)
-__version__ = "v2.0.0"
+__version__ = "v2.1.0"
 
 # ==============================================================================
 # Global Outer Envelope & Wall Standards
@@ -243,6 +243,8 @@ BAT_BAY_Y0 = 15.25                                # Wire bay Y = 4.50..15.25 ins
 BAT_BAY_Y1 = Y_IN_MAX                             # 81.50 (66.25 mm for 66.0 mm cell)
 BAT_BAY_CY = (BAT_BAY_Y0 + BAT_BAY_Y1) / 2.0      # 48.375
 BAT_BAY_Z_BOT = Z_SPLIT_34                        # -37.00
+BAT_GUIDE_WALL_THK = 1.60                         # Interior side guide walls (|X| = 18.20..19.80)
+BAT_GUIDE_RIB_Y = 40.50                           # Mid-span lateral stiffening rib center Y
 
 # Option A Bottom (-Y) Slide-Out Battery Door (Battery_Door_Bottom)
 DOOR_OPEN_X0 = -18.20
@@ -255,6 +257,10 @@ DOOR_INSERT_X = 22.20                             # Horizontal M2 Ruthex insert 
 DOOR_INSERT_Z = (Z_SPLIT_23 + Z_SPLIT_34) / 2.0   # -31.25
 DOOR_CATCH_X0 = -20.70                            # Left interior catch pocket
 DOOR_CATCH_Y1 = 4.50
+DOOR_SHELF_X0 = -10.00                            # Clear of BAT_SLOT (-17.20..-13.00) on left
+DOOR_SHELF_X1 = 14.00                             # 24.00 mm wide partial-height retention shelf
+DOOR_SHELF_Y1 = 14.80                             # 0.57 mm clear of LiPo (Y = 15.37)
+DOOR_SHELF_H = 3.60                               # Z=-36.80..-33.20 (7.70 mm upper wire bay)
 
 # ==============================================================================
 # Interchangeable Rear Covers (Piece 5A Flat, 5B Pole 1/4"-20, 5C Clip + Arm)

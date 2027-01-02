@@ -2,6 +2,14 @@
 
 All notable changes to `RTK_Rover_Mini` are documented in this file.
 
+## [v0.5.1] - 2027-01-02
+### Changed & Added
+- **`Battery_Ring` Interior Side Guide Walls & Partial-Height `Battery_Door_Bottom` Retention Shelf (`[docs/mechanical/cad v2.1.0]`):**
+  - Added continuous `1.60 mm` interior side guide walls (`|X| = 18.20..19.80 mm`, full `11.50 mm` height) and mid-span lateral stiffening ribs (`Y = 40.50 mm`) inside `Battery_Ring` (`10.43 -> 12.72 cm^3`, `16.2 g` solid PETG) so the `3000 mAh` LiPo cannot twist or bind during bottom slide-out swaps.
+  - Added a `24.00 mm` wide partial-height retention shelf (`X = -10.00..+14.00`, `Y = 2.40..14.80`, `Z = -36.80..-33.20`, `3.60 mm` tall, flat on the upright print bed) on `Battery_Door_Bottom` (`1.64 -> 2.35 cm^3`, `3.0 g` solid PETG) replacing the old center boss with a compact right-side guide tab (`X = +16.20..+18.00`). Leaves **`7.70 mm` vertical headroom** and the full-height left corner (`X = -18.20..-10.00`) open beneath `BAT_SLOT` for the Waveshare battery extension cable and mated inline connector.
+  - Shifted `battery_door_bottom` print-plate position to `Y = -20` in `rtk_rover_mini_enclosure.scad` (`v2.1.0`) for clean clearance from `Battery_Ring` and `Belt_Clip_Arm`.
+  - Verified `10/10` single-solid checks (`Side_Actuators` = `3`), **`40 / 40`** pairwise boolean checks at **`0.0000 mm^3` overlap**, `bat_ring_print` and `bat_door_print` OpenSCAD Manifold `--hardwarnings` (`Status: NoError`), and visually inspected updated `bottom_door`, `exploded`, and `print_plates` `--render` preview PNGs.
+
 ## [v0.5.0] - 2027-01-02
 ### Changed & Added
 - **Bare-`UM980` 4-Through-Hole Redesign, Aligned Dual `USB-C`, & Option A Bottom Slide-Out Battery Door (`[docs/mechanical/cad v2.0.0]`):**

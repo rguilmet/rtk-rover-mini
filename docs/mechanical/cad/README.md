@@ -1,6 +1,6 @@
-# RTK_Rover_Mini Parametric Enclosure CAD (`CAD v2.0.0`)
+# RTK_Rover_Mini Parametric Enclosure CAD (`CAD v2.1.0`)
 
-**CAD Version:** `v2.0.0`  
+**CAD Version:** `v2.1.0`  
 **Date:** January 2, 2027  
 **Architecture:** **7-Piece Modular Support-Free Enclosure** (`Top_Dress_Cover` + `Waveshare_Support_Frame` + `Mid_Electronics_Box` + `Battery_Ring` + `Battery_Door_Bottom` + interchangeable `Battery_Back_Cover` + `Side_Actuators`)  
 **Outer Envelope (Flat Cover):** `60.0 x 84.0 x 39.5 mm` (`R4.5 mm` corners, `2.5 mm` perimeter walls)  
@@ -35,7 +35,7 @@
 
 * **Bare `UM980` w/ Heatsink (`REF_UM980_Bare_w-HeatSink.step`):** Direct-soldered wires, centered at `X = 0.00` on `4 x 1.50 mm` floor standoffs (`20.00 x 31.00 mm` exact STEP pitch). Clears BOTH `BL` and `BR` corner bosses by **`4.75 mm`** -- freeing **all `4` `M2` corner through-posts (`TL, TR, BL, BR`)** and eliminating all hidden `BR` screws and dual corner inserts.
 * **Aligned Dual `USB-C` Access Plane (`X = 0.00`, `Y = 0.00`):** Shifted `Waveshare 2.8B` slightly down (`WS_CY = 40.50`) so both `2.8B USB-C` (`Z = -8.70`) and `UM980 USB-C` (`Z = -18.00`) stack symmetrically at `X = 0.00` (`9.30 mm` vertical pitch).
-* **Option A Bottom (`-Y`) Slide-Out Battery Door:** `Battery_Ring` features a full-length `36.40 mm` slide channel (flat D-profile inner faces on all `4` corner posts), left interior catch pocket, and `1 x` horizontal `M2` Ruthex insert (`X = +22.20, Z = -31.25`). Swap batteries in seconds without touching the rear `1/4"-20` pole mount, belt clip, or electronics stack.
+* **Option A Bottom (`-Y`) Slide-Out Battery Door w/ Anti-Twist Guide Walls & Retention Shelf:** `Battery_Ring` features a full-length `36.40 mm` slide channel reinforced by continuous `1.60 mm` interior side guide walls and mid-span lateral stiffening ribs (`Y = 40.50`) so the `3000 mAh` LiPo cannot twist or bind on removal. `Battery_Door_Bottom` adds a `24.00 mm` wide partial-height retention shelf (`X = -10.00..+14.00`, `Y = 2.40..14.80`, `Z = -36.80..-33.20`, `3.60 mm` tall, printed flat on the bed) leaving **`7.70 mm` vertical headroom** and the full-height left corner (`X = -18.20..-10.00`) open beneath `BAT_SLOT` for the Waveshare battery extension cable and mated inline connector. Swap batteries via the single horizontal `M2` Ruthex screw (`X = +22.20, Z = -31.25`) without touching the rear `1/4"-20` pole mount, belt clip, or electronics stack.
 * **Zero-Pressure Screen Bezel & Support-Free `SW1` Cap Tab:** Retained from `CAD v1.2.0` (`Top_Dress_Cover` + `Waveshare_Support_Frame` split at `Z = -5.40 mm`, pure round `Dia 4.00 mm` `RESET`/`BOOT` holes, open-top `SW1` U-notch closed by vertical drop-in cap tab).
 
 ---
@@ -47,10 +47,10 @@
   * `Y`: bottom-to-top `[0.00, 84.00]` (`+Y` top RF crown, `Y = 0.00` bottom dual `USB-C` & battery door face)
   * `Z`: `Z = 0.00 mm` at front display glass face, `-Z` backward into chassis (`Z = -39.50 mm` rear of flat cover)
 * **Source Scripts:**
-  * [`mini_specs.py`](mini_specs.py) (`v2.0.0`): Single source of truth for all datums, tolerances, and clearances.
-  * [`generate_mini_enclosure.py`](generate_mini_enclosure.py) (`v2.0.0`): CadQuery `2.8.0` B-Rep generator, automated manifold & `0.0000 mm^3` boolean collision auditor (`40 / 40` pairs), STEP AP214 / STL / R2010 DXF exporter.
-  * [`rtk_rover_mini_enclosure.scad`](rtk_rover_mini_enclosure.scad) (`v2.0.0`): OpenSCAD Manifold parametric mirror (`PART`, `COVER_OPT`, `SHOW_HARDWARE`, `SHOW_ANTENNA`, `EXPLODE_MM`).
-  * [`render_mini_previews.py`](render_mini_previews.py) (`v2.0.0`): Automated OpenSCAD Manifold `--hardwarnings --render` preview generator.
+  * [`mini_specs.py`](mini_specs.py) (`v2.1.0`): Single source of truth for all datums, tolerances, and clearances.
+  * [`generate_mini_enclosure.py`](generate_mini_enclosure.py) (`v2.1.0`): CadQuery `2.8.0` B-Rep generator, automated manifold & `0.0000 mm^3` boolean collision auditor (`40 / 40` pairs), STEP AP214 / STL / R2010 DXF exporter.
+  * [`rtk_rover_mini_enclosure.scad`](rtk_rover_mini_enclosure.scad) (`v2.1.0`): OpenSCAD Manifold parametric mirror (`PART`, `COVER_OPT`, `SHOW_HARDWARE`, `SHOW_ANTENNA`, `EXPLODE_MM`).
+  * [`render_mini_previews.py`](render_mini_previews.py) (`v2.1.0`): Automated OpenSCAD Manifold `--hardwarnings --render` preview generator.
 * **Read-Only Hardware Reference STEP Models (`step/REF*.step`):**
   * `step/REF_UM980_Bare_w-HeatSink.step`: Bare `UM980` + heatsink (`25.40 x 37.90 x 12.00 mm`, `20 x 31 mm` holes, `1.50 mm` `USB-C` overhang).
   * `step/REF_GPS_Helix_Antenna.step`: Active GNSS helix antenna (`Dia 28.00 x 59.50 mm`, mounted atop `SMA-F`).
@@ -68,8 +68,8 @@ Values below are measured from CadQuery `2.8.0` B-Rep solids (`100%` solid PETG 
 | 1A | `Top_Dress_Cover` | `step/Top_Dress_Cover.step` / `stl/top_dress_cover_print.stl` | 1 | `5.90` | `7.5` | **Face-down** (`Z = 0.00` on bed, `-Z` UP) |
 | 1B | `Waveshare_Support_Frame` | `step/Waveshare_Support_Frame.step` / `stl/waveshare_support_frame_print.stl` | 1 | `5.76` | `7.3` | **Back-down** (`Z = -13.00` on bed, `+Z` UP) |
 | 2 | `Mid_Electronics_Box` | `step/Mid_Electronics_Box.step` / `stl/mid_electronics_box_print.stl` | 1 | `21.04` | `26.7` | **Back-down** (`Z = -25.50` on bed, `+Z` UP) |
-| 3 | `Battery_Ring` | `step/Battery_Ring.step` / `stl/battery_ring_print.stl` | 1 | `10.43` | `13.2` | **Back-down** (`Z = -37.00` on bed, `+Z` UP) |
-| 4 | `Battery_Door_Bottom` | `step/Battery_Door_Bottom.step` / `stl/battery_door_bottom_print.stl` | 1 | `1.64` | `2.1` | **Upright (`Z = -36.80` on bed)** (continuous grain) |
+| 3 | `Battery_Ring` | `step/Battery_Ring.step` / `stl/battery_ring_print.stl` | 1 | `12.72` | `16.2` | **Back-down** (`Z = -37.00` on bed, `+Z` UP) |
+| 4 | `Battery_Door_Bottom` | `step/Battery_Door_Bottom.step` / `stl/battery_door_bottom_print.stl` | 1 | `2.35` | `3.0` | **Upright (`Z = -36.80` on bed)** (shelf flat on bed) |
 | 5A | `Battery_Back_Cover_Flat` | `step/Battery_Back_Cover_Flat.step` / `stl/battery_cover_flat_print.stl` | 1 | `12.47` | `15.8` | **Back-down** (`Z = -39.50` on bed, `+Z` UP) |
 | 5B | `Battery_Back_Cover_Pole` | `step/Battery_Back_Cover_Pole.step` / `stl/battery_cover_pole_print.stl` | 1 | `17.59` | `22.3` | **Face-down** (`Z = -37.00` on bed, `-Z` UP) |
 | 5C | `Battery_Back_Cover_Clip` | `step/Battery_Back_Cover_Clip.step` / `stl/battery_cover_clip_print.stl` | 1 | `14.25` | `18.1` | **Face-down** (`Z = -37.00` on bed, `-Z` UP) |
@@ -125,7 +125,7 @@ foreach ($p in @("dress_cover_print","support_frame_print","mid_box_print","bat_
 }
 ```
 
-**Latest Audit (`CAD v2.0.0`):**
+**Latest Audit (`CAD v2.1.0`):**
 * All `10` parts passed single-solid manifold checks (`Side_Actuators` = `3` solids) and exact outer envelope checks.
 * **`40 / 40`** pairwise boolean intersection checks (including real `REF_UM980_Bare_w-HeatSink.step`, `REF_GPS_Helix_Antenna.step`, `REF-coin-cell.step`, and `REF-sma-female-gnss-connector.step`) reported **`0.0000 mm^3` overlap**.
-* All `5` primary OpenSCAD Manifold `--hardwarnings` STL checks and all `6` `--render` preview PNGs passed with **`Status: NoError`** and zero warnings.
+* `bat_ring_print` and `bat_door_print` OpenSCAD Manifold `--hardwarnings` STL checks and all `6` `--render` preview PNGs passed with **`Status: NoError`** and zero warnings.
